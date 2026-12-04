@@ -57,6 +57,8 @@ func take_damage(amount: float) -> void:
 	if _invuln > 0.0:
 		return
 	var reduced := amount * (1.0 - RunState.total_damage_reduction())
+	# 角色天赋的受伤倍率（铁壁「所受伤害 ×1.25」这类负面代价）在这里生效。
+	reduced *= RunState.total_damage_taken_mult()
 	health = maxf(0.0, health - reduced)
 	_invuln = GameConfig.PLAYER_HIT_INVULN
 	GameEvents.player_hit.emit(reduced)

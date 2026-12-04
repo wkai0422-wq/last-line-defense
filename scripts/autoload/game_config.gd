@@ -66,6 +66,14 @@ const GOLD_MAGNET_DELAY := 0.4
 const GOLD_MAGNET_SPEED := 1400.0
 const GOLD_DRIFT_SPEED := 220.0
 
+# --- 局内道具掉落 ---
+## 普通怪掉落道具的基础概率，随波次线性提高，上限 RELIC_DROP_MAX。
+## 精英与 Boss 必掉（概率 1.0），不读这两个常量。
+## 一局约 130-180 次击杀，取 4%~12% 意味着期望 6-15 件道具，能撑起羁绊构筑。
+const RELIC_DROP_BASE := 0.04
+const RELIC_DROP_GROWTH := 0.008
+const RELIC_DROP_MAX := 0.12
+
 # --- 商店 ---
 const SHOP_EQUIP_OFFERS := 4
 const SHOP_REFRESH_BASE := 10
@@ -113,6 +121,7 @@ const SFX_POOL_SIZE := 12
 const SFX_VOLUMES := {
 	&"fire": -16.0, &"hit": -15.0, &"die": -11.0,
 	&"levelup": -7.0, &"coin": -9.0, &"boss": -4.0, &"hurt": -9.0,
+	&"pickup": -6.0,
 }
 ## 屏幕震动：玩家受击 / 普通怪死亡 / 精英·Boss 死亡（像素）。
 const SHAKE_HURT := 6.0

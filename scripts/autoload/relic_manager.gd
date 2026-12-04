@@ -13,10 +13,12 @@ func collect(relic: RelicData) -> void:
 	if relic == null:
 		return
 	if relic.is_consumable():
-		relic_collected.emit(relic)
+		# 消耗品拾取即用：回血 / 临时增伤当场结算，不入库。
+		use_consumable(relic)
 		return
 	owned.append(relic)
-	Bonds.recompute(tag_counts())
+	# 用 set_source 只更新「道具」这一来源，技能标签仍然保留，不会被覆盖掉。
+	Bonds.set_source(&"relics", tag_counts())
 	_run_state().recompute_bond_bonus(_merged_bonus())
 	relic_collected.emit(relic)
 
@@ -65,7 +67,7 @@ func collectible_bonus() -> Dictionary:
 
 func reset() -> void:
 	owned.clear()
-	Bonds.recompute({})
+	Bonds.set_source(&"relics", {})
 	_run_state().recompute_bond_bonus({})
 
 
@@ -77,7 +79,7 @@ func _add_bonus(total: Dictionary, relic: RelicData) -> void:
 		"bonus_damage_reduction", "bonus_projectile_count", "bonus_pierce",
 		"bonus_fire_range", "bonus_projectile_speed", "bonus_pickup",
 		"bonus_lifesteal", "bonus_slow", "bonus_armor_pen",
-		"bonus_gold_mult", "bonus_chain",
+		"bonus_gold_mult", "bonus_chain", "bonus_ricochet", "bonus_spread",
 	]
 	for field in fields:
 		var value: Variant = relic.get(field)

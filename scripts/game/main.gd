@@ -45,7 +45,8 @@ func start_new_run() -> void:
 	if is_instance_valid(Relics):
 		Relics.reset()
 	if is_instance_valid(Bonds):
-		Bonds.recompute({})
+		Bonds.set_source(&"skills", {})
+		Bonds.set_source(&"relics", {})
 	RunState.start_run()
 	# 技能等级也是局内状态，新局从零开始；重置放在 start_run 之后，
 	# 让技能层读到的属性是这一局的干净基线。
@@ -190,11 +191,16 @@ func _log_state(tag: String) -> void:
 	if is_instance_valid(Bonds):
 		for e in Bonds.active_bonds():
 			bond_list.append("%s:%d" % [String(e["bond"].display_name), int(e["tier"])])
-	print("[STATE] %s wave=%d t=%.1f lv=%d hp=%.0f/%.0f kills=%d gold=%d gear=%s skills=%s bonds=%s" % [
+	var relic_list: Array[String] = []
+	if is_instance_valid(Relics):
+		for r in Relics.owned:
+			relic_list.append(String(r.id))
+	print("[STATE] %s wave=%d t=%.1f lv=%d hp=%.0f/%.0f kills=%d gold=%d gear=%s skills=%s relics=%s bonds=%s" % [
 		tag, _spawner.wave_index, RunState.survival_time, RunState.level,
 		hp, max_hp, RunState.kills, RunState.gold,
 		",".join(gear) if gear.size() > 0 else "-",
 		",".join(skill_list) if skill_list.size() > 0 else "-",
+		",".join(relic_list) if relic_list.size() > 0 else "-",
 		",".join(bond_list) if bond_list.size() > 0 else "-"
 	])
 
@@ -281,10 +287,12 @@ func _on_skill_chosen(skill: SkillData, new_level: int) -> void:
 
 
 ## 把已学技能的标签汇总喂给羁绊系统。
+## 只登记「技能」这一来源，道具来源由 Relics 自己维护，双方不会互相覆盖。
 func _sync_bonds_from_skills() -> void:
 	if not is_instance_valid(Bonds) or not is_instance_valid(Skills):
 		return
-	Bonds.recompute(Skills.all_tags())
+	Bonds.set_source(&"skills", Skills.all_tags())
+	RunState.recompute_bond_bonus(Relics._merged_bonus())
 
 
 # ---------------------------------------------------------------- 结算

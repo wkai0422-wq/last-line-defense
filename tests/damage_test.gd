@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _test_direct_damage(player)
 	await _test_contact_damage(world, player)
 	await _test_touch_cooldown(world, player)
+	await _test_damage_taken_mult(player)
 
 	print("")
 	print("==== %d passed, %d failed ====" % [_pass, _fail])
@@ -79,3 +80,30 @@ func _test_touch_cooldown(world: Node2D, player: Player) -> void:
 		"1 秒内受到 %.0f 点伤害（冷却生效，应 ≤ 4）" % lost)
 	if is_instance_valid(enemy):
 		enemy.queue_free()
+
+
+func _test_damage_taken_mult(player: Player) -> void:
+	# 角色天赋的受伤倍率（如铁壁「所受伤害 ×1.25」）必须真正作用在扣血上。
+	print("[天赋受伤倍率]")
+	RunState.start_run()
+	player.reset()
+	await get_tree().process_frame
+	var base := RunState.total_damage_taken_mult()
+	_check(is_equal_approx(base, 1.0), "默认受伤倍率 1.00（实际 %.2f）" % base)
+
+	player.take_damage(10.0)
+	var plain_loss: float = player.max_health - player.health
+
+	RunState.start_run()
+	player.reset()
+	await get_tree().process_frame
+	RunState.talent_damage_taken_mult = 1.5
+	RunState.stat_changed.emit()
+	player.take_damage(10.0)
+	var hard_loss: float = player.max_health - player.health
+
+	_check(hard_loss > plain_loss,
+		"受伤倍率 1.5 时扣血 %.1f > 常规 %.1f" % [hard_loss, plain_loss])
+	_check(is_equal_approx(hard_loss, plain_loss * 1.5),
+		"扣血严格按 1.5 倍放大（期望 %.1f，实际 %.1f）" % [plain_loss * 1.5, hard_loss])
+	RunState.talent_damage_taken_mult = 1.0

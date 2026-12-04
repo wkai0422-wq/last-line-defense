@@ -164,6 +164,7 @@ func _die() -> void:
 	# 击杀给玩家加经验（会触发 level_up → 三选一升级卡）
 	RunState.add_xp(xp_reward)
 	_spawn_gold()
+	_try_spawn_relic()
 	_spawn_split()
 	_heal_on_kill()
 	Sfx.play(&"die")
@@ -205,6 +206,46 @@ func _spawn_gold() -> void:
 	var drop := GoldPickup.new()
 	drop.setup(gold_reward, position)
 	get_parent().add_child(drop)
+
+
+## 道具掉落：精英与 Boss 必掉，普通怪按概率掉（随波次略微提高）。
+## 道具落在死亡位置附近，RelicPickup 会自己漂向玩家。
+func _try_spawn_relic() -> void:
+	var chance := 0.0
+	match kind:
+		Kind.BOSS:
+			chance = 1.0
+		Kind.ELITE:
+			chance = 1.0
+		_:
+			chance = minf(GameConfig.RELIC_DROP_BASE + (wave_index - 1) * GameConfig.RELIC_DROP_GROWTH,
+				GameConfig.RELIC_DROP_MAX)
+	if randf() > chance:
+		return
+	var pool := _relic_pool()
+	if pool == null:
+		return
+	var owned_ids: Array = []
+	for relic in Relics.owned:
+		owned_ids.append(relic.id)
+	var picked: RelicData = pool.draw(owned_ids)
+	if picked == null:
+		return
+	var drop := RelicPickup.new()
+	drop.setup(picked, position)
+	get_parent().add_child(drop)
+
+
+## 道具池是懒加载的单例：第一次需要掉落时才扫描目录，避免每只怪都扫盘。
+static var _shared_pool: RelicPool = null
+
+
+static func _relic_pool() -> RelicPool:
+	if _shared_pool == null:
+		_shared_pool = RelicPool.new()
+		if _shared_pool.load_all() == 0:
+			_shared_pool = null
+	return _shared_pool
 
 
 func _process(delta: float) -> void:
@@ -263,8 +304,9 @@ func _process_hover(delta: float, drift: float) -> void:
 	if _hit_flash > 0.0:
 		_hit_flash -= delta
 		queue_redraw()
+	# 减速光环属于绘制内容，必须交给 _draw() 画，不能在这里直接调 draw_circle。
 	if _slow_timer > 0.0:
-		draw_circle(Vector2.ZERO, body_radius + 4.0, Color(0.45, 0.85, 1.0, 0.28))
+		queue_redraw()
 
 	_shot_timer -= delta
 	if _shot_timer <= 0.0:
@@ -320,6 +362,10 @@ func _draw() -> void:
 	if is_special():
 		# 外圈光环，突出危险度
 		draw_circle(Vector2.ZERO, body_radius + 8.0, Color(base.r, base.g, base.b, 0.20))
+
+	# 被减速时套一圈冰蓝色光环，让玩家看得出控制生效
+	if _slow_timer > 0.0:
+		draw_circle(Vector2.ZERO, body_radius + 4.0, Color(0.45, 0.85, 1.0, 0.28))
 
 	_draw_body(base)
 	_draw_eyes()

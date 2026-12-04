@@ -39,6 +39,7 @@ Run-Scene "res://tests/smoke_test.tscn" "无头冒烟（真实主场景400帧）
 Run-Scene "res://tests/meta_test.tscn" "局外成长与存档（记忆点/永久升级/主菜单）"
 Run-Scene "res://tests/element_test.tscn" "元素/射程/散射/反弹"
 Run-Scene "res://tests/build_test.tscn" "角色/羁绊/道具数据层"
+Run-Scene "res://tests/relic_drop_test.tscn" "局内道具掉落与拾取"
 
 Write-Host ""
 if ($failed -eq 0) {

@@ -12,6 +12,10 @@ var bonds: Array[BondData] = []
 var _active_tiers: Dictionary = {}
 ## tag -> 当前收集数，recompute() 时记录，供 UI 展示「当前 / 下一档」。
 var tag_counts: Dictionary = {}
+## 分来源登记标签（&"skills" / &"relics"），避免一方重算把另一方清空。
+var _sources: Dictionary = {}
+## 最近一次 recompute(dict) 传入的主来源。
+var _tag_source: Dictionary = {}
 
 
 func _ready() -> void:
@@ -41,12 +45,33 @@ func get_by_id(id: StringName) -> BondData:
 
 
 ## 根据标签计数重算所有羁绊的激活档位。
-func recompute(tag_counts: Dictionary) -> void:
+## 传入的 p_counts 只是「来源之一」（技能标签或道具标签），
+## 内部会与另一来源合并后再算，避免两边互相覆盖导致羁绊凭空消失。
+func recompute(p_counts: Dictionary) -> void:
+	_tag_source = p_counts.duplicate()
+	_apply()
+
+
+## 单独登记某一来源的标签（技能 / 道具），不覆盖另一来源。
+func set_source(source: StringName, counts: Dictionary) -> void:
+	_sources[source] = counts.duplicate()
+	_apply()
+
+
+## 按所有已登记来源合并后重算。
+func _apply() -> void:
+	var merged: Dictionary = {}
+	for src in _sources:
+		for tag in _sources[src]:
+			merged[tag] = int(merged.get(tag, 0)) + int(_sources[src][tag])
+	# 兼容旧调用点：recompute(dict) 视为「主来源」，与已有来源合并。
+	for tag in _tag_source:
+		merged[tag] = int(merged.get(tag, 0)) + int(_tag_source[tag])
 	_active_tiers.clear()
 	for bond in bonds:
-		var count := int(tag_counts.get(bond.tag, 0))
+		var count := int(merged.get(bond.tag, 0))
 		_active_tiers[bond.id] = bond.active_tier(count)
-	self.tag_counts = tag_counts
+	tag_counts = merged
 	bonds_changed.emit()
 
 
