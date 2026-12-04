@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"health"
+title = "体能训练"
+description = "最大生命 +25"
+rarity = 0
+max_stacks = 8
+max_health_add = 25.0

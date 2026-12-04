@@ -1,0 +1,161 @@
+class_name EnemySpawner
+extends Node2D
+## 刷怪器 / 波次状态机。
+## 普通波和精英波限时，结束后通知主控开商店；Boss 波由击杀决定结束。
+## 第 ELITE_WAVE 波额外刷 1 只精英，第 BOSS_WAVE 波刷 1 只 Boss（Boss 死亡即通关）。
+
+signal wave_changed(wave_index: int)
+
+const ENEMY_SCENE := preload("res://scenes/combat/enemy.tscn")
+const FAST_SPAWN_CHANCES := {4: 0.10, 6: 0.20, 8: 0.30, 9: 0.30, 10: 0.20}
+
+var wave_index: int = 1
+var spawn_interval: float = GameConfig.SPAWN_INTERVAL_START
+var wave_time_left: float = GameConfig.WAVE_INTERVAL
+var wave_active: bool = false
+
+var _wave_elapsed: float = 0.0
+var _spawn_timer: float = 0.6
+var _special_spawned: bool = false
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+
+
+func _process(delta: float) -> void:
+	if not RunState.is_run_active or not wave_active:
+		return
+
+	_wave_elapsed += delta
+	if wave_index != GameConfig.BOSS_WAVE:
+		wave_time_left = maxf(0.0, GameConfig.WAVE_INTERVAL - _wave_elapsed)
+		if is_zero_approx(wave_time_left):
+			wave_time_left = 0.0
+			_end_wave()
+			return
+
+	_tick_spawn(delta)
+
+
+## 处理精英/Boss 出场与普通怪刷新节拍。
+func _tick_spawn(delta: float) -> void:
+	var is_boss_wave := wave_index == GameConfig.BOSS_WAVE
+	if not _special_spawned and (is_boss_wave or wave_index == GameConfig.ELITE_WAVE):
+		var spawn_at := GameConfig.BOSS_SPAWN_AT if is_boss_wave else GameConfig.ELITE_SPAWN_AT
+		if _wave_elapsed >= spawn_at or is_equal_approx(_wave_elapsed, spawn_at):
+			_special_spawned = true
+			spawn_special(Enemy.Kind.BOSS if is_boss_wave else Enemy.Kind.ELITE)
+			if is_boss_wave:
+				GameEvents.notice.emit("首领降临，击杀它即可守住防线")
+
+	# Boss 登场后停刷普通怪，战斗持续到 Boss 死亡或玩家阵亡
+	if is_boss_wave and _special_spawned:
+		return
+	# 本波最后 1 秒停刷，给玩家清场时间
+	if wave_time_left <= GameConfig.WAVE_STOP_SPAWN_AT:
+		return
+
+	_spawn_timer -= delta
+	if _spawn_timer <= 0.0:
+		_spawn_timer = spawn_interval * _rng.randf_range(0.8, 1.2)
+		spawn_one()
+
+
+## 开始当前波次（由主控在开局 / 商店关闭后调用）。
+func begin_wave() -> void:
+	_wave_elapsed = 0.0
+	wave_time_left = GameConfig.WAVE_INTERVAL
+	wave_active = true
+	_spawn_timer = 0.6
+	_special_spawned = false
+	wave_changed.emit(wave_index)
+	GameEvents.wave_started.emit(wave_index)
+
+
+## 立即结束本波并通知主控。
+func _end_wave() -> void:
+	wave_active = false
+	GameEvents.wave_cleared.emit(wave_index)
+	wave_changed.emit(wave_index)
+
+
+## 结束本波后进入下一波；超过总波数返回 false。
+func advance_wave() -> bool:
+	if wave_index >= GameConfig.TOTAL_WAVES:
+		return false
+	wave_index += 1
+	spawn_interval = maxf(
+		GameConfig.SPAWN_INTERVAL_MIN,
+		GameConfig.SPAWN_INTERVAL_START - (wave_index - 1) * GameConfig.SPAWN_INTERVAL_DECAY
+	)
+	return true
+
+
+## 重开一局时重置波次与计时。
+func reset() -> void:
+	wave_index = 1
+	spawn_interval = GameConfig.SPAWN_INTERVAL_START
+	_wave_elapsed = 0.0
+	wave_time_left = GameConfig.WAVE_INTERVAL
+	wave_active = false
+	_spawn_timer = 0.6
+	_special_spawned = false
+	wave_changed.emit(wave_index)
+
+
+## 血量两段式：1-5 波线性上涨，6 波起放缓（避免后期过肉）。
+func _wave_health() -> float:
+	if wave_index <= 5:
+		return GameConfig.ENEMY_BASE_HEALTH + (wave_index - 1) * GameConfig.ENEMY_HEALTH_GROWTH
+	return GameConfig.ENEMY_HEALTH_LATE_BASE + (wave_index - 5) * GameConfig.ENEMY_HEALTH_GROWTH_LATE
+
+
+func _wave_speed() -> float:
+	return GameConfig.ENEMY_BASE_SPEED + (wave_index - 1) * GameConfig.ENEMY_SPEED_GROWTH
+
+
+func _wave_damage() -> float:
+	return GameConfig.ENEMY_BASE_DAMAGE + (wave_index - 1) * GameConfig.ENEMY_DAMAGE_GROWTH
+
+
+func spawn_one() -> void:
+	var enemy := ENEMY_SCENE.instantiate() as Enemy
+	var x := _rng.randf_range(GameConfig.ARENA_LEFT + 40.0, GameConfig.ARENA_RIGHT - 40.0)
+	enemy.position = Vector2(x, GameConfig.ENEMY_SPAWN_Y - _rng.randf_range(0.0, 60.0))
+	var hp := _wave_health()
+	var speed := _wave_speed()
+	var kind := Enemy.Kind.NORMAL
+	var fast_chance: float = FAST_SPAWN_CHANCES.get(wave_index, 0.0)
+	if fast_chance > 0.0 and _rng.randf() < fast_chance:
+		kind = Enemy.Kind.FAST
+		hp *= GameConfig.FAST_ENEMY_HP_MULT
+		speed *= GameConfig.FAST_ENEMY_SPEED_MULT
+	enemy.setup(hp, speed, _wave_damage(), GameConfig.ENEMY_XP_REWARD, wave_index, kind)
+	add_child(enemy)
+	enemy.add_to_group("enemies")
+
+
+## 刷出精英 / Boss。
+func spawn_special(kind: int) -> void:
+	var enemy := ENEMY_SCENE.instantiate() as Enemy
+	var x := _rng.randf_range(GameConfig.ARENA_LEFT + 80.0, GameConfig.ARENA_RIGHT - 80.0)
+	enemy.position = Vector2(x, GameConfig.ENEMY_SPAWN_Y - 20.0)
+
+	var hp := _wave_health()
+	var sp := _wave_speed()
+	var dmg := _wave_damage()
+	if kind == Enemy.Kind.BOSS:
+		hp *= GameConfig.BOSS_HEALTH_MULT
+		sp *= GameConfig.BOSS_SPEED_MULT
+		dmg *= GameConfig.BOSS_DAMAGE_MULT
+	else:
+		hp = GameConfig.ENEMY_HEALTH_LATE_BASE * GameConfig.ELITE_HEALTH_MULT
+		sp *= GameConfig.ELITE_SPEED_MULT
+		dmg *= GameConfig.ELITE_DAMAGE_MULT
+
+	enemy.setup(hp, sp, dmg, GameConfig.ENEMY_XP_REWARD * 5, wave_index, kind)
+	add_child(enemy)
+	enemy.add_to_group("enemies")
+	GameEvents.notice.emit("精英来袭" if kind == Enemy.Kind.ELITE else "首领出现")

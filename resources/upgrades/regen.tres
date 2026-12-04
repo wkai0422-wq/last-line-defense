@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"regen"
+title = "战地治疗"
+description = "每秒回复 0.8 生命"
+rarity = 1
+max_stacks = 5
+regen_add = 0.8

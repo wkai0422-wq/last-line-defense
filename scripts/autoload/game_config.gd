@@ -1,0 +1,92 @@
+extends Node
+## 全局可调数值。所有魔法数字集中在这里，战斗/UI 脚本只引用常量名。
+
+const VIEW_SIZE := Vector2(720.0, 1280.0)
+
+# --- 场地布局 ---
+const PLAYER_ANCHOR_Y := 1090.0
+const ENEMY_SPAWN_Y := -60.0
+const ARENA_LEFT := 40.0
+const ARENA_RIGHT := 680.0
+const DESPAWN_Y := 1250.0
+
+# --- 玩家 ---
+const PLAYER_MAX_HEALTH := 100.0
+const PLAYER_RADIUS := 34.0
+
+# --- 武器基线 ---
+const BASE_WEAPON_DAMAGE := 10.0
+const BASE_FIRE_INTERVAL := 0.55
+const BASE_FIRE_RANGE := 900.0
+const BASE_PROJECTILE_SPEED := 900.0
+const BASE_PROJECTILE_RADIUS := 7.0
+
+# --- 经验 ---
+const XP_BASE_TO_LEVEL := 5
+const XP_GROWTH := 3
+
+# --- 波次 ---
+const TOTAL_WAVES := 10
+const WAVE_INTERVAL := 30.0
+## 本波剩余时间低于该值时停止刷新普通怪（留出清场窗口）。
+const WAVE_STOP_SPAWN_AT := 1.0
+const SPAWN_INTERVAL_START := 1.15
+const SPAWN_INTERVAL_MIN := 0.28
+const SPAWN_INTERVAL_DECAY := 0.075
+
+# --- 精英 / Boss ---
+const ELITE_WAVE := 5
+const BOSS_WAVE := 10
+const ELITE_SPAWN_AT := 10.0
+const BOSS_SPAWN_AT := 2.0
+const ELITE_HEALTH_MULT := 8.0
+const ELITE_SPEED_MULT := 0.8
+const ELITE_DAMAGE_MULT := 2.0
+const ELITE_SIZE_MULT := 1.6
+const BOSS_HEALTH_MULT := 60.0
+const BOSS_SPEED_MULT := 0.22
+const BOSS_DAMAGE_MULT := 3.0
+const BOSS_SIZE_MULT := 2.5
+
+# --- 金币 ---
+const GOLD_NORMAL := 2
+const GOLD_ELITE := 15
+const GOLD_BOSS := 40
+const BASE_PICKUP_RADIUS := 420.0
+const GOLD_MAGNET_DELAY := 0.4
+const GOLD_MAGNET_SPEED := 1400.0
+const GOLD_DRIFT_SPEED := 220.0
+
+# --- 商店 ---
+const SHOP_EQUIP_OFFERS := 4
+const SHOP_REFRESH_BASE := 10
+const SHOP_REFRESH_STEP := 5
+const SHOP_HEAL_PRICE := 30
+## 回血按最大生命百分比（0.3 = 30%）。
+const SHOP_HEAL_RATIO := 0.3
+const EQUIP_SLOT_COUNT := 4
+const EQUIP_SELL_RATIO := 0.5
+## 金币溢出出口：永久强化（每层提升伤害，价格递增）
+const TRAIN_PRICE_BASE := 40
+const TRAIN_PRICE_STEP := 25
+const TRAIN_DAMAGE_STEP := 0.10
+
+# --- 敌人 ---
+const ENEMY_BASE_HEALTH := 18.0
+const ENEMY_HEALTH_GROWTH := 6.5
+const ENEMY_HEALTH_LATE_BASE := 50.0
+const ENEMY_HEALTH_GROWTH_LATE := 2.0
+const ENEMY_BASE_SPEED := 52.0
+const ENEMY_SPEED_GROWTH := 4.5
+const ENEMY_BASE_DAMAGE := 8.0
+const ENEMY_DAMAGE_GROWTH := 1.5
+const FAST_ENEMY_HP_MULT := 0.6
+const FAST_ENEMY_SPEED_MULT := 1.35
+const ENEMY_TOUCH_COOLDOWN := 0.8
+const ENEMY_XP_REWARD := 1
+## 玩家受击无敌帧：防止多只怪同帧叠加造成秒杀
+const PLAYER_HIT_INVULN := 0.45
+
+# --- 升级 ---
+const UPGRADE_CHOICES := 3
+const RARITY_WEIGHTS := {"common": 62.0, "rare": 28.0, "epic": 10.0}

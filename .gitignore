@@ -1,0 +1,26 @@
+# Godot 4 缓存与导入产物
+.godot/
+export_templates/
+*.import
+!icon.svg.import
+
+# 构建输出
+build/
+export/
+*.exe
+*.pck
+*.zip
+
+# 临时调试产物
+_*.png
+_*.log
+debug.log
+
+# 参考工程（第三方仓库，不入库）
+_ref/
+
+# 编辑器 / 系统
+.cursor/
+.codegraph/
+.DS_Store
+Thumbs.db
