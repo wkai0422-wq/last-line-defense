@@ -25,3 +25,6 @@ _ref/
 .codegraph/
 .DS_Store
 Thumbs.db
+tests/_*.gd
+tests/_*.tscn
+tests/_*.uid
