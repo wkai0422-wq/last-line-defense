@@ -367,6 +367,11 @@ func _draw() -> void:
 	if _slow_timer > 0.0:
 		draw_circle(Vector2.ZERO, body_radius + 4.0, Color(0.45, 0.85, 1.0, 0.28))
 
+	# 统一深色描边：先画一圈略大的深色圆，把实体从暗底里「抠」出来。
+	# 描边画在 body_radius 外侧，不影响碰撞判定半径。
+	var ol_w := 4.0 if kind != Kind.NORMAL else 3.0
+	draw_circle(Vector2.ZERO, body_radius + ol_w, Color(0.02, 0.03, 0.05, 0.92))
+
 	_draw_body(base)
 	_draw_eyes()
 

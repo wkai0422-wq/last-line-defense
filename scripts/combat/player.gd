@@ -11,6 +11,8 @@ var health: float = 100.0
 var _fire_timer: float = 0.0
 var _invuln: float = 0.0
 var _recoil: float = 0.0
+## 呼吸光晕的相位，驱动玩家常驻光环的缩放。
+var _pulse: float = 0.0
 var _aim_angle: float = -PI * 0.5
 
 const PROJECTILE_SCENE := preload("res://scenes/combat/projectile.tscn")
@@ -84,6 +86,7 @@ func _process(delta: float) -> void:
 
 	_invuln = maxf(0.0, _invuln - delta)
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
+	_pulse = fmod(_pulse + delta * 2.2, TAU)
 
 	var target := _nearest_enemy()
 	if target != null:
@@ -139,15 +142,31 @@ func _fire_at(target: Enemy) -> void:
 
 func _draw() -> void:
 	var r := GameConfig.PLAYER_RADIUS
-	# 光环
-	draw_circle(Vector2.ZERO, r + 8.0, Color(0.35, 0.75, 1.0, 0.14))
-	# 底座
-	draw_circle(Vector2.ZERO, r, Color(0.28, 0.52, 0.92))
-	draw_circle(Vector2.ZERO, r * 0.72, Color(0.42, 0.68, 1.0))
-	# 炮口（朝向最近敌人）
-	var muzzle := Vector2.RIGHT.rotated(_aim_angle) * (r + 6.0 - _recoil * 4.0)
-	draw_line(Vector2.ZERO, muzzle, Color(0.92, 0.96, 1.0), 9.0)
-	draw_circle(muzzle, 5.0, Color(1.0, 0.95, 0.6))
+	# 脚下椭圆阴影：把玩家「按」在地面上，避免像浮空的圆
+	draw_set_transform(Vector2(0, r * 0.86), 0.0, Vector2(1.0, 0.34))
+	draw_circle(Vector2.ZERO, r * 0.92, Color(0.0, 0.0, 0.0, 0.42))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 常驻呼吸光晕：玩家是全场唯一固定不动的视觉中心
+	var pulse := 1.0 + sin(_pulse) * 0.06
+	draw_circle(Vector2.ZERO, (r + 14.0) * pulse, Color(0.35, 0.75, 1.0, 0.09))
+	draw_circle(Vector2.ZERO, (r + 7.0) * pulse, Color(0.45, 0.82, 1.0, 0.16))
+
+	# 深蓝描边 + 双层高光底座
+	draw_circle(Vector2.ZERO, r + 3.5, Color(0.03, 0.07, 0.16, 0.95))
+	draw_circle(Vector2.ZERO, r, Color(0.22, 0.45, 0.86))
+	draw_circle(Vector2.ZERO, r * 0.78, Color(0.38, 0.64, 1.0))
+	draw_circle(Vector2(0, -r * 0.22), r * 0.42, Color(0.62, 0.84, 1.0, 0.75))
+
+	# 炮管：梯形，朝向最近敌人
+	var dir := Vector2.RIGHT.rotated(_aim_angle)
+	var perp := dir.orthogonal()
+	var muzzle := dir * (r + 8.0 - _recoil * 4.0)
+	draw_colored_polygon(PackedVector2Array([
+		perp * 8.0, muzzle + perp * 4.5, muzzle - perp * 4.5, -perp * 8.0,
+	]), Color(0.90, 0.95, 1.0))
+	draw_circle(muzzle, 4.5, Color(1.0, 0.95, 0.62))
+
 	# 受击闪烁
 	if _invuln > 0.0:
 		draw_circle(Vector2.ZERO, r + 4.0, Color(1, 0.35, 0.35, 0.35))

@@ -40,6 +40,15 @@ func _ready() -> void:
 	panel.custom_minimum_size = Vector2(0, 150)
 	panel.offset_bottom = 150
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# HUD 用半透明底：敌人会从顶部区域压下来，不透明的面板会把它们整个盖住，
+	# 玩家看不到「怪已经在头顶了」。留一点透光度，信息可读同时不丢战场感知。
+	var hud_style := StyleBoxFlat.new()
+	hud_style.bg_color = Color(0.055, 0.065, 0.10, 0.80)
+	hud_style.border_width_bottom = 2
+	hud_style.border_color = Color(0.30, 0.55, 0.95, 0.35)
+	hud_style.corner_radius_bottom_left = 14
+	hud_style.corner_radius_bottom_right = 14
+	panel.add_theme_stylebox_override("panel", hud_style)
 	root.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -53,6 +62,7 @@ func _ready() -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(vbox)
 
+
 	# 生命条
 	var hp_row := HBoxContainer.new()
 	hp_row.add_theme_constant_override("separation", 10)
@@ -60,11 +70,15 @@ func _ready() -> void:
 	var hp_title := Label.new()
 	hp_title.text = "生命"
 	hp_title.custom_minimum_size = Vector2(56, 0)
+	# 深色底上必须显式给亮色，否则继承主题的深色字会看不见
+	hp_title.add_theme_color_override("font_color", Color(0.82, 0.90, 1.0))
 	hp_row.add_child(hp_title)
 	_health_bar = ProgressBar.new()
 	_health_bar.show_percentage = false
 	_health_bar.custom_minimum_size = Vector2(0, 22)
 	_health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_health_bar.add_theme_stylebox_override("background", _bar_bg())
+	_health_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.36, 0.86, 0.52)))
 	hp_row.add_child(_health_bar)
 
 	# 经验条
@@ -74,11 +88,14 @@ func _ready() -> void:
 	var xp_title := Label.new()
 	xp_title.text = "经验"
 	xp_title.custom_minimum_size = Vector2(56, 0)
+	xp_title.add_theme_color_override("font_color", Color(0.82, 0.90, 1.0))
 	xp_row.add_child(xp_title)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.show_percentage = false
 	_xp_bar.custom_minimum_size = Vector2(0, 14)
 	_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_xp_bar.add_theme_stylebox_override("background", _bar_bg())
+	_xp_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.40, 0.74, 1.0)))
 	xp_row.add_child(_xp_bar)
 
 	# 信息行
@@ -160,12 +177,13 @@ func _ready() -> void:
 	_boss_box.add_child(_boss_bar)
 
 	# 底部：装备一览 + 射击 DPS / 击杀
+	# 注意：左下角有「羁绊 [B]」按钮，这一行要抬高到按钮上方，避免文字被压住。
 	var bottom := HBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 22
 	bottom.offset_right = -22
-	bottom.offset_top = -52
-	bottom.offset_bottom = -18
+	bottom.offset_top = -104
+	bottom.offset_bottom = -70
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
 	_gear_label = Label.new()
@@ -205,6 +223,28 @@ func _ready() -> void:
 	_on_xp_changed(0, GameConfig.XP_BASE_TO_LEVEL, 1)
 	_on_gold_changed(RunState.gold)
 	_refresh_gear()
+
+
+## 进度条底色：半透明深槽，让填充色跳出来。
+func _bar_bg() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.0, 0.0, 0.0, 0.55)
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_top_right = 6
+	sb.corner_radius_bottom_left = 6
+	sb.corner_radius_bottom_right = 6
+	return sb
+
+
+## 进度条填充色。
+func _bar_fill(color: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_top_right = 6
+	sb.corner_radius_bottom_left = 6
+	sb.corner_radius_bottom_right = 6
+	return sb
 
 
 ## 把浮动文字图层挂到 World 下，并创建波次横幅。

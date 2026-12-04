@@ -52,6 +52,8 @@ func _draw() -> void:
 	# 硬币本体（用旋转的窄椭圆模拟翻转）
 	var squash := absf(cos(_spin))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(maxf(squash, 0.18), 1.0))
+	# 深色描边，让金币在暗底和密集敌群里也能被认出来
+	draw_circle(Vector2.ZERO, r + 2.0, Color(0.02, 0.03, 0.05, 0.9))
 	draw_circle(Vector2.ZERO, r, col)
 	draw_circle(Vector2.ZERO, r * 0.6, col.lightened(0.35))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
