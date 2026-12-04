@@ -2,10 +2,14 @@ class_name Enemy
 extends Node2D
 ## 敌人：从屏幕上方垂直向下推进，撞到玩家扣血。
 ## 普通、快速、精英和 Boss 敌人都用 _draw 绘制，血条在头顶。
+## kind 决定「档位」（普通 / 快速 / 精英 / Boss），archetype 决定「原型」（杂兵 / 疾行 / 重甲 / 远程 / 分裂）。
 
 enum Kind { NORMAL, ELITE, BOSS, FAST }
 
+const ENEMY_BULLET_SCENE := preload("res://scenes/combat/enemy_bullet.tscn")
+
 var kind: int = Kind.NORMAL
+var archetype: int = EnemyKindDef.Archetype.GRUNT
 var max_health: float = 18.0
 var health: float = 18.0
 var speed: float = 52.0
@@ -14,16 +18,24 @@ var xp_reward: int = 1
 var gold_reward: int = GameConfig.GOLD_NORMAL
 var body_radius: float = 26.0
 var wave_index: int = 1
+## 按比例抵消伤害（0.25 = 减伤 25%）。
+var armor: float = 0.0
 
 var _touch_timer: float = 0.0
 ## 是否顶在玩家身上（此时停止前进，持续施压）
 var _blocking: bool = false
 var _hit_flash: float = 0.0
 var _wobble: float = 0.0
+var _shot_timer: float = 0.0
+## 命中减速：比例与剩余时间，取最强的一次覆盖。
+var _slow_ratio: float = 0.0
+var _slow_timer: float = 0.0
 
 
-func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: int, p_kind: int = Kind.NORMAL) -> void:
+func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: int,
+		p_kind: int = Kind.NORMAL, p_archetype: int = EnemyKindDef.Archetype.GRUNT) -> void:
 	kind = p_kind
+	archetype = p_archetype
 	max_health = p_health
 	health = p_health
 	speed = p_speed
@@ -31,6 +43,18 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 	xp_reward = p_xp
 	wave_index = p_wave
 	_wobble = randf() * TAU
+	_shot_timer = 0.0
+	_slow_ratio = 0.0
+	_slow_timer = 0.0
+
+	var def := kind_def()
+	armor = def.armor
+	max_health *= def.health_mult
+	health = max_health
+	speed *= def.speed_mult
+	touch_damage *= def.damage_mult
+	if def.shot_interval > 0.0:
+		_shot_timer = def.shot_interval * randf_range(0.4, 1.0)
 
 	match kind:
 		Kind.ELITE:
@@ -40,9 +64,13 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 			body_radius = 26.0 * GameConfig.BOSS_SIZE_MULT
 			gold_reward = GameConfig.GOLD_BOSS
 		_:
-			body_radius = 26.0 * (0.9 if kind == Kind.FAST else 1.0)
+			body_radius = 26.0 * def.size_mult * (0.9 if kind == Kind.FAST else 1.0)
 			gold_reward = GameConfig.GOLD_NORMAL
 	queue_redraw()
+
+
+func kind_def() -> EnemyKindDef:
+	return EnemyKindDef.def_of(archetype)
 
 
 func is_alive() -> bool:
@@ -64,17 +92,35 @@ func display_name() -> String:
 		Kind.BOSS:
 			return "首领"
 		_:
-			return "敌人"
+			return kind_def().label
 
 
-func take_damage(amount: float) -> void:
+## armor_pen 为无视护甲的比例（0.2 = 目标 25% 护甲只剩 5% 生效）。
+func take_damage(amount: float, armor_pen: float = 0.0) -> void:
 	if health <= 0.0:
 		return
-	health -= amount
+	var effective_armor := maxf(0.0, armor * (1.0 - clampf(armor_pen, 0.0, 1.0)))
+	health -= amount * (1.0 - effective_armor)
 	_hit_flash = 0.12
 	if health <= 0.0:
 		_die()
 	queue_redraw()
+
+
+## 叠加减速：比例取较大值，持续时间取较长值，避免多段命中互相打断。
+func apply_slow(ratio: float, duration: float) -> void:
+	if ratio <= 0.0 or duration <= 0.0:
+		return
+	_slow_ratio = maxf(_slow_ratio, clampf(ratio, 0.0, 0.8))
+	_slow_timer = maxf(_slow_timer, duration)
+
+
+func is_slowed() -> bool:
+	return _slow_timer > 0.0
+
+
+func current_speed() -> float:
+	return speed * (1.0 - _slow_ratio if _slow_timer > 0.0 else 1.0)
 
 
 func _die() -> void:
@@ -83,11 +129,39 @@ func _die() -> void:
 	# 击杀给玩家加经验（会触发 level_up → 三选一升级卡）
 	RunState.add_xp(xp_reward)
 	_spawn_gold()
+	_spawn_split()
+	_heal_on_kill()
 	Sfx.play(&"die")
 	ScreenFx.shake(GameConfig.SHAKE_KILL_SPECIAL if is_special() else GameConfig.SHAKE_KILL)
 	if kind == Kind.BOSS:
 		GameEvents.boss_died.emit()
 	queue_free()
+
+
+## 击杀回血：数值来自升级卡 / 装备，由 RunState 汇总。
+func _heal_on_kill() -> void:
+	if RunState.kill_heal <= 0.0:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player != null:
+		player.heal(RunState.kill_heal)
+
+
+## 分裂兵死亡时炸成若干小杂兵；小怪不再提供经验与金币，避免变成刷分点。
+func _spawn_split() -> void:
+	var def := kind_def()
+	if def.split_count <= 0 or get_parent() == null:
+		return
+	var scene := load("res://scenes/combat/enemy.tscn") as PackedScene
+	for i in def.split_count:
+		var child := scene.instantiate() as Enemy
+		var spread := TAU * float(i) / float(def.split_count)
+		child.position = position + Vector2(cos(spread), 0.6 + sin(spread) * 0.4) * body_radius * 1.1
+		child.setup(max_health * def.split_health_ratio, speed * 1.1, touch_damage * 0.7,
+			0, wave_index, Kind.NORMAL, EnemyKindDef.Archetype.GRUNT)
+		child.gold_reward = 0
+		child.add_to_group("enemies")
+		get_parent().add_child(child)
 
 
 func _spawn_gold() -> void:
@@ -103,6 +177,11 @@ func _process(delta: float) -> void:
 		return
 	_wobble += delta * (2.0 if is_special() else 4.0)
 	var drift := sin(_wobble) * 14.0
+	_tick_slow(delta)
+
+	if kind_def().hover_ratio > 0.0:
+		_process_hover(delta, drift)
+		return
 
 	# 贴到玩家身上就停下持续施压，不再穿过防线继续下滑
 	if _blocking:
@@ -115,7 +194,7 @@ func _process(delta: float) -> void:
 		_check_player_contact()
 		return
 
-	position.y += speed * delta
+	position.y += current_speed() * delta
 	position.x = clampf(position.x + drift * delta, GameConfig.ARENA_LEFT, GameConfig.ARENA_RIGHT)
 
 	if _hit_flash > 0.0:
@@ -127,6 +206,46 @@ func _process(delta: float) -> void:
 
 	if position.y > GameConfig.DESPAWN_Y:
 		queue_free()
+
+
+func _tick_slow(delta: float) -> void:
+	if _slow_timer <= 0.0:
+		return
+	_slow_timer = maxf(0.0, _slow_timer - delta)
+	if _slow_timer <= 0.0:
+		_slow_ratio = 0.0
+
+
+## 远程兵：降到屏幕上半部指定高度后横向游走，并按周期向玩家射击。
+func _process_hover(delta: float, drift: float) -> void:
+	var hold_y := GameConfig.VIEW_SIZE.y * kind_def().hover_ratio
+	if position.y < hold_y:
+		position.y = minf(hold_y, position.y + current_speed() * delta)
+	else:
+		position.y = hold_y
+		position.x = clampf(position.x + drift * delta, GameConfig.ARENA_LEFT, GameConfig.ARENA_RIGHT)
+
+	if _hit_flash > 0.0:
+		_hit_flash -= delta
+		queue_redraw()
+	if _slow_timer > 0.0:
+		draw_circle(Vector2.ZERO, body_radius + 4.0, Color(0.45, 0.85, 1.0, 0.28))
+
+	_shot_timer -= delta
+	if _shot_timer <= 0.0:
+		_shot_timer = kind_def().shot_interval
+		_fire_at_player()
+
+
+func _fire_at_player() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null or get_parent() == null:
+		return
+	var def := kind_def()
+	var bullet := ENEMY_BULLET_SCENE.instantiate() as EnemyBullet
+	bullet.position = position + Vector2(0, body_radius * 0.9)
+	bullet.setup(player.position - bullet.position, def.shot_speed, touch_damage * def.shot_damage_mult)
+	get_parent().add_child(bullet)
 
 
 func _check_player_contact() -> void:
@@ -155,7 +274,7 @@ func _base_color() -> Color:
 		Kind.FAST:
 			return Color(0.20, 0.83, 0.69)
 		_:
-			return Color(0.86, 0.32, 0.38)
+			return kind_def().body_color
 
 
 func _draw() -> void:
@@ -167,15 +286,8 @@ func _draw() -> void:
 		# 外圈光环，突出危险度
 		draw_circle(Vector2.ZERO, body_radius + 8.0, Color(base.r, base.g, base.b, 0.20))
 
-	draw_circle(Vector2.ZERO, body_radius, base)
-	draw_circle(Vector2.ZERO, body_radius * 0.62, base.darkened(0.28))
-
-	# 眼睛
-	var eye_x := body_radius * 0.3
-	var eye_y := -body_radius * 0.22
-	var eye_r := body_radius * 0.15
-	draw_circle(Vector2(-eye_x, eye_y), eye_r, Color(1, 1, 1, 0.9))
-	draw_circle(Vector2(eye_x, eye_y), eye_r, Color(1, 1, 1, 0.9))
+	_draw_body(base)
+	_draw_eyes()
 
 	if kind == Kind.BOSS:
 		# Boss 加冠
@@ -194,3 +306,54 @@ func _draw() -> void:
 	var ratio := health_ratio()
 	draw_rect(Rect2(-w * 0.5, bar_y, w, bar_h), Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(-w * 0.5, bar_y, w * ratio, bar_h), Color(0.45, 0.95, 0.55))
+
+
+## 每种原型的轮廓都不同，保证不看颜色也能区分。
+func _draw_body(base: Color) -> void:
+	var r := body_radius
+	match archetype:
+		EnemyKindDef.Archetype.RUNNER:
+			var spike := PackedVector2Array([
+				Vector2(0, -r * 1.55), Vector2(r * 0.62, 0), Vector2(0, r * 1.55), Vector2(-r * 0.62, 0),
+			])
+			draw_colored_polygon(spike, base)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(0, -r * 0.95), Vector2(r * 0.36, 0), Vector2(0, r * 0.95), Vector2(-r * 0.36, 0),
+			]), base.darkened(0.28))
+		EnemyKindDef.Archetype.BRUTE:
+			draw_rect(Rect2(-r, -r * 0.92, r * 2.0, r * 1.84), base)
+			draw_rect(Rect2(-r * 0.72, -r * 0.64, r * 1.44, r * 1.28), base.darkened(0.28))
+			# 肩甲铆钉
+			for i in 3:
+				var px := -r * 0.62 + float(i) * r * 0.62
+				draw_circle(Vector2(px, -r * 0.72), r * 0.11, base.lightened(0.35))
+		EnemyKindDef.Archetype.SHOOTER:
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(0, r * 1.15), Vector2(-r * 1.05, -r * 0.55), Vector2(-r * 0.42, -r * 0.9),
+				Vector2(r * 0.42, -r * 0.9), Vector2(r * 1.05, -r * 0.55),
+			]), base)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(0, r * 0.62), Vector2(-r * 0.6, -r * 0.4), Vector2(r * 0.6, -r * 0.4),
+			]), base.darkened(0.3))
+			# 发射口
+			draw_rect(Rect2(-r * 0.22, r * 0.55, r * 0.44, r * 0.72), base.darkened(0.55))
+			draw_rect(Rect2(-r * 0.14, r * 0.72, r * 0.28, r * 0.5), Color(1.0, 0.95, 0.75, 0.9))
+		EnemyKindDef.Archetype.SPLITTER:
+			draw_circle(Vector2(-r * 0.34, -r * 0.12), r * 0.72, base)
+			draw_circle(Vector2(r * 0.36, r * 0.16), r * 0.66, base.darkened(0.22))
+			draw_circle(Vector2(-r * 0.05, -r * 0.02), r * 0.30, base.lightened(0.30))
+		_:
+			draw_circle(Vector2.ZERO, r, base)
+			draw_circle(Vector2.ZERO, r * 0.62, base.darkened(0.28))
+
+
+func _draw_eyes() -> void:
+	var r := body_radius
+	var eye_x := r * 0.3
+	var eye_y := -r * 0.22
+	var eye_r := r * 0.15
+	if archetype == EnemyKindDef.Archetype.SHOOTER:
+		eye_y = -r * 0.52
+		eye_r = r * 0.12
+	draw_circle(Vector2(-eye_x, eye_y), eye_r, Color(1, 1, 1, 0.9))
+	draw_circle(Vector2(eye_x, eye_y), eye_r, Color(1, 1, 1, 0.9))

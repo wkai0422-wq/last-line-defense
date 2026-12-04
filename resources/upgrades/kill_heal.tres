@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"kill_heal"
+title = "战地急救"
+description = "击杀回复 1.5 生命"
+rarity = 1
+max_stacks = 5
+kill_heal_add = 1.5

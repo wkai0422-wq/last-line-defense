@@ -33,6 +33,9 @@ Run-Scene "res://tests/levelup_test.tscn" "击杀升级链路"
 Run-Scene "res://tests/damage_test.tscn" "受击链路"
 Run-Scene "res://tests/audio_test.tscn" "音效与屏幕反馈"
 Run-Scene "res://tests/ui_test.tscn" "UI组件（浮动文字/横幅/HUD）"
+Run-Scene "res://tests/content_test.tscn" "内容扩充（敌人原型/18张升级卡/装备词条）"
+Run-Scene "res://tests/smoke_test.tscn" "无头冒烟（真实主场景400帧）"
+Run-Scene "res://tests/meta_test.tscn" "局外成长与存档（记忆点/永久升级/主菜单）"
 
 Write-Host ""
 if ($failed -eq 0) {

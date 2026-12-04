@@ -25,6 +25,7 @@ func _ready() -> void:
 	_upgrade_panel.upgrade_chosen.connect(_on_upgrade_chosen)
 	_shop.shop_closed.connect(_on_shop_closed)
 	_game_over.restart_requested.connect(start_new_run)
+	_game_over.menu_requested.connect(_on_menu_requested)
 	RunState.level_up.connect(_on_level_up)
 	ScreenFx.attach_target(_world)
 	GameEvents.wave_cleared.connect(_on_wave_cleared)
@@ -38,6 +39,7 @@ func start_new_run() -> void:
 	_pending_levelups = 0
 	_clear_world()
 	RunState.start_run()
+	RunState.apply_meta_bonuses(get_node_or_null("/root/Save"))
 	_player.reset()
 	_spawner.reset()
 	_shop.close()
@@ -198,6 +200,15 @@ func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
 	RunState.regen_per_second += upgrade.regen_add
 	RunState.xp_mult += upgrade.xp_mult_add
 	RunState.damage_reduction = clampf(RunState.damage_reduction + upgrade.damage_reduction_add, 0.0, 0.8)
+	RunState.lifesteal += upgrade.lifesteal_add
+	RunState.fire_range_bonus += upgrade.fire_range_add
+	RunState.projectile_speed_bonus += upgrade.projectile_speed_add
+	RunState.slow_on_hit = clampf(RunState.slow_on_hit + upgrade.slow_on_hit_add, 0.0, 0.7)
+	RunState.kill_heal += upgrade.kill_heal_add
+	RunState.crit_damage_bonus += upgrade.crit_damage_add
+	RunState.armor_pen = clampf(RunState.armor_pen + upgrade.armor_pen_add, 0.0, 0.9)
+	RunState.gold_bonus += upgrade.gold_mult_add
+	RunState.chain += upgrade.chain_add
 	RunState.stat_changed.emit()
 	GameEvents.upgrade_applied.emit(upgrade.id, upgrade.title)
 	call_deferred("_try_open_upgrade")
@@ -245,6 +256,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("ui_accept") and _run_over:
 		start_new_run()
+
+
+## 结算页「返回主菜单」。
+func _on_menu_requested() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/game/main_menu.tscn")
 
 
 func _dump_state() -> void:

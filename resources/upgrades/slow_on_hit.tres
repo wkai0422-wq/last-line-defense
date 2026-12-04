@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"slow"
+title = "寒霜弹"
+description = "命中减速 12%，持续 2 秒"
+rarity = 1
+max_stacks = 4
+slow_on_hit_add = 0.12

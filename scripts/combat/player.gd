@@ -122,10 +122,10 @@ func _fire_at(target: Enemy) -> void:
 		var crit := randf() < RunState.total_crit_chance()
 		var dmg := GameConfig.BASE_WEAPON_DAMAGE * RunState.total_damage_mult()
 		if crit:
-			dmg *= RunState.crit_mult * (1.0 + RunState.equip_crit_damage)
+			dmg *= RunState.crit_mult * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus()
 		var bullet := PROJECTILE_SCENE.instantiate() as Projectile
 		bullet.position = position + Vector2(0, -GameConfig.PLAYER_RADIUS * 0.8)
-		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce())
+		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce(), RunState.total_chain())
 		get_parent().add_child(bullet)
 	_recoil = 1.0
 	Sfx.play(&"fire")

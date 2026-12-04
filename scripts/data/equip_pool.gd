@@ -7,6 +7,7 @@ const AFFIX_KEYS := [
 	"damage", "fire_rate", "crit", "crit_dmg", "health",
 	"regen", "xp", "armor", "projectile", "pierce",
 	"fire_range", "projectile_speed", "pickup",
+	"lifesteal", "slow", "armor_pen", "gold", "chain",
 ]
 
 ## 词条基础数值（普通品质），按稀有度再乘倍率。
@@ -24,6 +25,11 @@ const AFFIX_BASE := {
 	"fire_range": 0.10,
 	"projectile_speed": 0.10,
 	"pickup": 0.125,
+	"lifesteal": 0.008,
+	"slow": 0.06,
+	"armor_pen": 0.08,
+	"gold": 0.10,
+	"chain": 1.0,
 }
 
 const AFFIX_NAMES := {
@@ -40,6 +46,11 @@ const AFFIX_NAMES := {
 	"fire_range": "射程",
 	"projectile_speed": "弹速",
 	"pickup": "拾取",
+	"lifesteal": "吸血",
+	"slow": "减速",
+	"armor_pen": "破甲",
+	"gold": "金币",
+	"chain": "弹射",
 }
 
 const COUNT_AFFIX_BY_RARITY := {
@@ -140,6 +151,16 @@ func _apply_affix(item: EquipItem, key: String, value: float) -> void:
 			item.bonus_projectile_speed = value
 		"pickup":
 			item.bonus_pickup = value
+		"lifesteal":
+			item.bonus_lifesteal = value
+		"slow":
+			item.bonus_slow = value
+		"armor_pen":
+			item.bonus_armor_pen = value
+		"gold":
+			item.bonus_gold_mult = value
+		"chain":
+			item.bonus_chain = COUNT_AFFIX_BY_RARITY.get(item.rarity, 1)
 
 
 func _make_name(rarity: int) -> String:

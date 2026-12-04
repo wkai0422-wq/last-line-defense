@@ -7,7 +7,15 @@ extends Node2D
 signal wave_changed(wave_index: int)
 
 const ENEMY_SCENE := preload("res://scenes/combat/enemy.tscn")
-const FAST_SPAWN_CHANCES := {4: 0.10, 6: 0.20, 8: 0.30, 9: 0.30, 10: 0.20}
+## 各原型首次出现的波次，以及此后每只怪的抽取权重。
+## 权重不是百分比，会随波次自然归一化：第 1-2 波只有杂兵。
+const ARCHETYPE_WEIGHTS := {
+	EnemyKindDef.Archetype.GRUNT: {"from": 1, "weight": 62.0},
+	EnemyKindDef.Archetype.RUNNER: {"from": 3, "weight": 22.0},
+	EnemyKindDef.Archetype.BRUTE: {"from": 4, "weight": 14.0},
+	EnemyKindDef.Archetype.SHOOTER: {"from": 6, "weight": 11.0},
+	EnemyKindDef.Archetype.SPLITTER: {"from": 8, "weight": 10.0},
+}
 
 var wave_index: int = 1
 var spawn_interval: float = GameConfig.SPAWN_INTERVAL_START
@@ -125,17 +133,27 @@ func spawn_one() -> void:
 	var enemy := ENEMY_SCENE.instantiate() as Enemy
 	var x := _rng.randf_range(GameConfig.ARENA_LEFT + 40.0, GameConfig.ARENA_RIGHT - 40.0)
 	enemy.position = Vector2(x, GameConfig.ENEMY_SPAWN_Y - _rng.randf_range(0.0, 60.0))
-	var hp := _wave_health()
-	var speed := _wave_speed()
-	var kind := Enemy.Kind.NORMAL
-	var fast_chance: float = FAST_SPAWN_CHANCES.get(wave_index, 0.0)
-	if fast_chance > 0.0 and _rng.randf() < fast_chance:
-		kind = Enemy.Kind.FAST
-		hp *= GameConfig.FAST_ENEMY_HP_MULT
-		speed *= GameConfig.FAST_ENEMY_SPEED_MULT
-	enemy.setup(hp, speed, _wave_damage(), GameConfig.ENEMY_XP_REWARD, wave_index, kind)
+	enemy.setup(_wave_health(), _wave_speed(), _wave_damage(), GameConfig.ENEMY_XP_REWARD,
+		wave_index, Enemy.Kind.NORMAL, _roll_archetype())
 	add_child(enemy)
 	enemy.add_to_group("enemies")
+
+
+## 按当前波次从已解锁的原型里加权抽取一种。
+func _roll_archetype() -> int:
+	var total := 0.0
+	for archetype_id in ARCHETYPE_WEIGHTS:
+		if wave_index >= int(ARCHETYPE_WEIGHTS[archetype_id]["from"]):
+			total += float(ARCHETYPE_WEIGHTS[archetype_id]["weight"])
+	var pick := _rng.randf() * total
+	for archetype_id in ARCHETYPE_WEIGHTS:
+		var entry: Dictionary = ARCHETYPE_WEIGHTS[archetype_id]
+		if wave_index < int(entry["from"]):
+			continue
+		pick -= float(entry["weight"])
+		if pick <= 0.0:
+			return archetype_id
+	return EnemyKindDef.Archetype.GRUNT
 
 
 ## 刷出精英 / Boss。

@@ -22,6 +22,22 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var xp_mult_add: float = 0.0
 @export var damage_reduction_add: float = 0.0
 
+@export_group("扩展维度")
+## 命中回复：按实际造成伤害的比例回血。
+@export var lifesteal_add: float = 0.0
+@export var fire_range_add: float = 0.0
+@export var projectile_speed_add: float = 0.0
+## 命中减速比例与持续时间。
+@export var slow_on_hit_add: float = 0.0
+@export var kill_heal_add: float = 0.0
+## 暴击倍率增量（叠加在 crit_mult 上）。
+@export var crit_damage_add: float = 0.0
+## 无视目标护甲的比例。
+@export var armor_pen_add: float = 0.0
+@export var gold_mult_add: float = 0.0
+## 命中后弹射次数。
+@export var chain_add: int = 0
+
 
 func rarity_name() -> String:
 	match rarity:

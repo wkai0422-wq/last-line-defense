@@ -78,7 +78,7 @@ func _test_hud_wave_bar() -> void:
 	await get_tree().process_frame
 
 	_check(main.get_node_or_null("World/FloatingText") != null, "HUD 建立浮动文字图层")
-	_check(main.get_node_or_null("WaveBanner") != null, "HUD 建立波次横幅")
+	_check(hud.get_node_or_null("WaveBanner") != null, "HUD 建立波次横幅")
 
 	spawner.wave_active = true
 	spawner.wave_time_left = 20.0
@@ -92,4 +92,4 @@ func _test_hud_wave_bar() -> void:
 
 	spawner.wave_time_left = 3.0
 	hud._process(0.0)
-	_check(hud._wave_bar_fill.bg_color.r 
+	_check(hud._wave_bar_fill.bg_color.r > 0.9, "最后 5 秒进度条转红")

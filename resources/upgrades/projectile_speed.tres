@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"projectile_speed"
+title = "超速装药"
+description = "子弹飞行速度 +20%"
+rarity = 0
+max_stacks = 6
+projectile_speed_add = 0.2

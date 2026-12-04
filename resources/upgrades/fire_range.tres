@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"fire_range"
+title = "长管准星"
+description = "锁定射程 +12%"
+rarity = 0
+max_stacks = 5
+fire_range_add = 0.12

@@ -27,6 +27,17 @@ var regen_per_second: float = 0.0
 var xp_mult: float = 1.0
 var damage_reduction: float = 0.0
 
+## 扩展维度（由升级卡累加；装备层在 recompute_equip_bonus() 中并入）。
+var lifesteal: float = 0.0
+var fire_range_bonus: float = 0.0
+var projectile_speed_bonus: float = 0.0
+var slow_on_hit: float = 0.0
+var kill_heal: float = 0.0
+var crit_damage_bonus: float = 0.0
+var armor_pen: float = 0.0
+var gold_bonus: float = 0.0
+var chain: int = 0
+
 ## 装备层加成（与升级卡分开累加，最后合并生效）。
 var equip_damage_mult: float = 1.0
 var equip_fire_rate_mult: float = 1.0
@@ -41,6 +52,11 @@ var equip_pierce: int = 0
 var equip_fire_range: float = 0.0
 var equip_projectile_speed: float = 0.0
 var equip_pickup: float = 0.0
+var equip_lifesteal: float = 0.0
+var equip_slow: float = 0.0
+var equip_armor_pen: float = 0.0
+var equip_gold_mult: float = 0.0
+var equip_chain: int = 0
 
 ## 4 个通用装备槽，元素为 EquipItem 或 null。
 var equip_slots: Array = [null, null, null, null]
@@ -66,7 +82,17 @@ func start_run() -> void:
 	regen_per_second = 0.0
 	xp_mult = 1.0
 	damage_reduction = 0.0
+	lifesteal = 0.0
+	fire_range_bonus = 0.0
+	projectile_speed_bonus = 0.0
+	slow_on_hit = 0.0
+	kill_heal = 0.0
+	crit_damage_bonus = 0.0
+	armor_pen = 0.0
+	gold_bonus = 0.0
+	chain = 0
 	gold = 0
+	gold_mult = 1.0
 	equip_slots = [null, null, null, null]
 	_reset_equip_bonus()
 	taken_upgrades.clear()
@@ -137,6 +163,11 @@ func recompute_equip_bonus() -> void:
 		equip_fire_range += item.bonus_fire_range
 		equip_projectile_speed += item.bonus_projectile_speed
 		equip_pickup += item.bonus_pickup
+		equip_lifesteal += item.bonus_lifesteal
+		equip_slow += item.bonus_slow
+		equip_armor_pen += item.bonus_armor_pen
+		equip_gold_mult += item.bonus_gold_mult
+		equip_chain += item.bonus_chain
 	equip_damage_reduction = minf(equip_damage_reduction, 0.6)
 	stat_changed.emit()
 
@@ -155,6 +186,11 @@ func _reset_equip_bonus() -> void:
 	equip_fire_range = 0.0
 	equip_projectile_speed = 0.0
 	equip_pickup = 0.0
+	equip_lifesteal = 0.0
+	equip_slow = 0.0
+	equip_armor_pen = 0.0
+	equip_gold_mult = 0.0
+	equip_chain = 0
 
 
 ## 最终生效值（升级卡 × 装备）。
@@ -195,15 +231,39 @@ func total_pierce() -> int:
 
 
 func total_fire_range_mult() -> float:
-	return 1.0 + equip_fire_range
+	return 1.0 + equip_fire_range + fire_range_bonus
 
 
 func total_projectile_speed_mult() -> float:
-	return 1.0 + equip_projectile_speed
+	return 1.0 + equip_projectile_speed + projectile_speed_bonus
 
 
 func total_pickup_mult() -> float:
 	return 1.0 + equip_pickup
+
+
+func total_lifesteal() -> float:
+	return lifesteal + equip_lifesteal
+
+
+func total_slow_on_hit() -> float:
+	return clampf(slow_on_hit + equip_slow, 0.0, 0.7)
+
+
+func total_armor_pen() -> float:
+	return clampf(armor_pen + equip_armor_pen, 0.0, 0.9)
+
+
+func total_crit_damage_bonus() -> float:
+	return crit_damage_bonus
+
+
+func total_chain() -> int:
+	return chain + equip_chain
+
+
+func total_gold_mult() -> float:
+	return (1.0 + gold_bonus) * (1.0 + equip_gold_mult)
 
 
 func record_upgrade(upgrade_id: StringName) -> void:
@@ -216,3 +276,41 @@ func upgrade_stacks(upgrade_id: StringName) -> int:
 
 func _required_for_level(current_level: int) -> int:
 	return GameConfig.XP_BASE_TO_LEVEL + (current_level - 1) * GameConfig.XP_GROWTH
+
+
+# ---------------------------------------------------------------- 局外成长（永久升级）
+
+## 局外「财富嗅觉」的金币倍率。局内金币加成（升级卡 / 装备词条）走 total_gold_mult()，
+## 两者只在 gold_gain() 里合并一次，避免重复计数。
+var gold_mult: float = 1.0
+
+
+## 把永久升级叠加到本局基础值上。必须在 start_run() 之后调用，
+## 由 Main.start_new_run() 负责，保证单测直接调 start_run() 时仍是纯净基线。
+func apply_meta_bonuses(save: Node) -> void:
+	gold_mult = 1.0
+	if save == null:
+		return
+
+	var power := int(save.call(&"upgrade_level", MetaUpgrade.POWER))
+	var rapid := int(save.call(&"upgrade_level", MetaUpgrade.RAPID))
+	var vigor := int(save.call(&"upgrade_level", MetaUpgrade.VIGOR))
+	var fortune := int(save.call(&"upgrade_level", MetaUpgrade.FORTUNE))
+	var insight := int(save.call(&"upgrade_level", MetaUpgrade.INSIGHT))
+	var arsenal := int(save.call(&"upgrade_level", MetaUpgrade.ARSENAL))
+
+	damage_mult += MetaUpgrade.effect_for(MetaUpgrade.POWER, power)
+	fire_rate_mult += MetaUpgrade.effect_for(MetaUpgrade.RAPID, rapid)
+	max_health_bonus += MetaUpgrade.effect_for(MetaUpgrade.VIGOR, vigor)
+	xp_mult += MetaUpgrade.effect_for(MetaUpgrade.INSIGHT, insight)
+	gold_mult += MetaUpgrade.effect_for(MetaUpgrade.FORTUNE, fortune)
+
+	if arsenal > 0:
+		equip_slots[0] = EquipPool.new().roll(1)
+	recompute_equip_bonus()
+	stat_changed.emit()
+
+
+## 拾取金币的唯一结算入口：局外倍率 × 局内倍率。
+func gold_gain(amount: int) -> int:
+	return maxi(0, int(round(float(amount) * gold_mult * total_gold_mult())))

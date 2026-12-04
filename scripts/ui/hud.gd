@@ -211,10 +211,10 @@ func _setup_world_extras() -> void:
 		_fx_layer.name = "FloatingText"
 		_fx_layer.z_index = 200
 		world.add_child(_fx_layer)
-	if parent.get_node_or_null("WaveBanner") == null:
+	if get_node_or_null("WaveBanner") == null:
 		var banner := WaveBanner.new()
 		banner.name = "WaveBanner"
-		parent.add_child.call_deferred(banner)
+		add_child(banner)
 
 
 func _process(delta: float) -> void:
@@ -264,7 +264,7 @@ func _update_boss_bar() -> void:
 ## 期望 DPS：单发伤害 × 射速 × 弹道数 × 暴击期望。
 func _estimate_dps() -> float:
 	var per_shot := GameConfig.BASE_WEAPON_DAMAGE * RunState.total_damage_mult()
-	var crit_bonus := RunState.total_crit_chance() * (RunState.crit_mult * (1.0 + RunState.equip_crit_damage) - 1.0)
+	var crit_bonus := RunState.total_crit_chance() * (RunState.crit_mult * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus() - 1.0)
 	var shots_per_sec := RunState.total_fire_rate_mult() / GameConfig.BASE_FIRE_INTERVAL
 	return per_shot * (1.0 + crit_bonus) * shots_per_sec * RunState.total_projectile_count()
 

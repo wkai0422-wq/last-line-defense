@@ -64,7 +64,7 @@ func _test_equip_pool() -> void:
 	var pc := pool.roll(1, EquipItem.Rarity.COMMON).price
 	var pe := pool.roll(1, EquipItem.Rarity.EPIC).price
 	_check(pe > pc, "史诗比普通贵 (%d > %d)" % [pe, pc])
-	_check(EquipPool.AFFIX_KEYS.size() == 13, "装备池有 13 种词条")
+	_check(EquipPool.AFFIX_KEYS.size() == 18, "装备池有 18 种词条")
 	for rarity in [EquipItem.Rarity.COMMON, EquipItem.Rarity.RARE, EquipItem.Rarity.EPIC]:
 		var item := EquipItem.new()
 		item.rarity = rarity

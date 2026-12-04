@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"chain"
+title = "连锁弹射"
+description = "命中后弹射 1 次（后续伤害 60%）"
+rarity = 2
+max_stacks = 3
+chain_add = 1
