@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"guardian"
+display_name = "铁壁"
+description = "练体的守关人，血厚回血稳，越战越坚。输出平淡，但很难被打倒。"
+theme_color = Color(0.36, 0.72, 0.55, 1)
+start_damage_mult = -0.1
+start_fire_rate_mult = 0.0
+start_crit_chance = 0.0
+start_max_health = 40.0
+start_regen = 1.5
+start_damage_reduction = 0.1
+start_projectile_count = 0
+start_pierce = 0
+talent_name = "生生不息"
+talent_description = "持续回血加强，但受到的伤害加重。"
+talent_positive = "每秒额外回血"
+talent_negative = "所受伤害 ×1.25"
+talent_damage_mult = 1.0
+talent_fire_rate_mult = 1.0
+talent_crit_mult = 1.0
+talent_crit_chance_delta = 0.0
+talent_crit_damage = 0.0
+talent_max_health = 0.0
+talent_regen = 1.0
+talent_damage_taken_mult = 1.25
+talent_aura_radius_mult = 1.0
+talent_skill_damage_mult = 1.0
+skill_pool_weights = {
+"GUARD": 2.0,
+"SUMMON": 1.0
+}

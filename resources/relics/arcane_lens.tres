@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"arcane_lens"
+display_name = "奥术透镜"
+description = "放大法术能量的棱镜。"
+rarity = 1
+price = 25
+kind = 1
+tags = PackedStringArray("arcane")
+bonus_fire_range = 0.12
+bonus_projectile_speed = 0.12

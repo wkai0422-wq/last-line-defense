@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"body_golden_bell"
+display_name = "金钟罩"
+description = "刀枪不入，但出手变慢。"
+category = 1
+rarity = 2
+max_level = 3
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("guard")
+stat_bonus_key = &"damage_reduction"
+stat_bonus_per_level = 0.10
+negative_effect = "每级攻速 -6%"

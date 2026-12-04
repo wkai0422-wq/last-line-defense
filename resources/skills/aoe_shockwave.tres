@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"aoe_shockwave"
+display_name = "冲击波"
+description = "震开身边所有敌人。"
+category = 4
+rarity = 0
+max_level = 6
+is_passive = false
+cooldown = 3.00
+tags = PackedStringArray("physical", "aoe")
+damage_per_level = 10.00

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"blade"
+display_name = "断刃"
+description = "独行剑客，每一击都力求致命。攻击凶悍但出招不稳，暴击伤害极高而暴击率偏低。"
+theme_color = Color(0.95, 0.42, 0.38, 1)
+start_damage_mult = 0.3
+start_fire_rate_mult = 0.0
+start_crit_chance = -0.1
+start_max_health = -10.0
+start_regen = 0.0
+start_damage_reduction = 0.0
+start_projectile_count = 0
+start_pierce = 0
+talent_name = "会心一击"
+talent_description = "暴击伤害翻倍。"
+talent_positive = "暴击倍率 ×2"
+talent_negative = "基础暴击率降低，生存偏脆"
+talent_damage_mult = 1.0
+talent_fire_rate_mult = 1.0
+talent_crit_mult = 2.0
+talent_crit_chance_delta = 0.0
+talent_crit_damage = 0.0
+talent_max_health = 0.0
+talent_regen = 0.0
+talent_damage_taken_mult = 1.0
+talent_aura_radius_mult = 1.0
+talent_skill_damage_mult = 1.0
+skill_pool_weights = {
+"STRIKE": 2.0,
+"SPELL": 0.5
+}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"single_assassinate"
+display_name = "刺杀"
+description = "专挑残血的补刀。"
+category = 5
+rarity = 1
+max_level = 5
+is_passive = false
+cooldown = 3.00
+tags = PackedStringArray("hunter", "single", "crit")
+damage_per_level = 35.00

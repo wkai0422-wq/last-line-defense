@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"aoe_meteor_rain"
+display_name = "流星雨"
+description = "整片天空都在燃烧。"
+category = 4
+rarity = 2
+max_level = 3
+is_passive = false
+cooldown = 8.00
+tags = PackedStringArray("fire", "aoe")
+damage_per_level = 18.00

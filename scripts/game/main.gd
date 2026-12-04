@@ -38,8 +38,15 @@ func start_new_run() -> void:
 	_wave_pending_shop = false
 	_pending_levelups = 0
 	_clear_world()
+	# 羁绊与道具是局内状态，必须在新局开始前清空，
+	# 否则上一局收集的羁绊加成会通过 RunState 的 bond_* 层残留到下一局。
+	if is_instance_valid(Relics):
+		Relics.reset()
+	if is_instance_valid(Bonds):
+		Bonds.recompute({})
 	RunState.start_run()
 	RunState.apply_meta_bonuses(get_node_or_null("/root/Save"))
+	_apply_character()
 	_player.reset()
 	_spawner.reset()
 	_shop.close()
@@ -49,6 +56,31 @@ func start_new_run() -> void:
 	GameEvents.run_started.emit()
 	GameEvents.notice.emit("第 1 波来袭")
 	_spawner.begin_wave()
+
+
+## 应用主菜单选定的角色（初始偏移 + 天赋层）。
+## 未选角色或数据层缺失时静默跳过，保证纯战斗场景仍可独立运行。
+func _apply_character() -> void:
+	if not ClassDB.class_exists("CharacterPool"):
+		return
+	var pool: Object = ClassDB.instantiate("CharacterPool")
+	if pool == null or not pool.has_method(&"load_from_dir"):
+		return
+	pool.call(&"load_from_dir", "res://resources/characters")
+	var chosen: StringName = RunState.pending_character_id
+	var character: Object = null
+	if pool.has_method(&"get_by_id") and chosen != &"":
+		character = pool.call(&"get_by_id", chosen)
+	if character == null and pool.has_method(&"all"):
+		var all: Array = pool.call(&"all")
+		if not all.is_empty():
+			character = all[0]
+	if character == null:
+		return
+	if character.has_method(&"apply_to_run"):
+		character.call(&"apply_to_run", RunState)
+	RunState.character_name = String(character.get("display_name"))
+	GameEvents.notice.emit("%s 出战" % RunState.character_name)
 
 
 func _process(delta: float) -> void:

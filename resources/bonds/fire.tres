@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BondData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1_bond"]
+
+[resource]
+script = ExtResource("1_bond")
+id = &"bond_fire"
+display_name = "烈焰羁绊"
+description = "积攒火种，让火力愈发凶猛。"
+tag = "fire"
+tiers = [{
+"count": 2,
+"description": "伤害 +10%",
+"bonus": {
+"bonus_damage_mult": 0.1
+}
+}, {
+"count": 3,
+"description": "伤害 +10%、射速 +10%",
+"bonus": {
+"bonus_fire_rate_mult": 0.1
+}
+}, {
+"count": 4,
+"description": "暴击伤害 +20%",
+"bonus": {
+"bonus_crit_damage": 0.2
+}
+}]

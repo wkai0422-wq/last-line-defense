@@ -9,8 +9,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_hud_gold()
 	_test_gameover_cards()
-	_test_wave_cleanup()
-	_test_fast_enemy()
+	await _test_wave_cleanup()
+	await _test_fast_enemy()
+	await _test_boss_runtime()
 	_test_restart_reset()
 
 	print("")
@@ -54,14 +55,17 @@ func _test_gameover_cards() -> void:
 
 func _test_wave_cleanup() -> void:
 	print("[波末清场]")
-	var world := Node2D.new()
-	add_child(world)
+	var main := load("res://scenes/game/main.tscn").instantiate() as Main
+	add_child(main)
+	await get_tree().process_frame
+	main.set_process(false)
+	var world: Node2D = main._world
 
 	var normal := Enemy.new()
-	world.add_child(normal)
+	main._spawner.add_child(normal)
 	normal.add_to_group("enemies")
 	var elite := Enemy.new()
-	world.add_child(elite)
+	main._spawner.add_child(elite)
 	elite.setup(400.0, 56.0, 28.0, 5, 5, Enemy.Kind.ELITE)
 	elite.add_to_group("enemies")
 	var bullet := Projectile.new()
@@ -69,22 +73,19 @@ func _test_wave_cleanup() -> void:
 	var gold := GoldPickup.new()
 	world.add_child(gold)
 
-	for child in world.get_children():
-		if child is Enemy and child.is_special():
-			continue
-		if child is Enemy or child is Projectile:
-			child.queue_free()
+	main._clear_remaining_enemies()
 	_check(normal.is_queued_for_deletion(), "普通怪被清除")
 	_check(not elite.is_queued_for_deletion(), "精英保留")
 	_check(bullet.is_queued_for_deletion(), "飞行中的子弹被清除")
 	_check(not gold.is_queued_for_deletion(), "地上的金币保留")
-	world.queue_free()
+	main.queue_free()
 
 
 func _test_fast_enemy() -> void:
 	print("[快速怪]")
 	var spawner := EnemySpawner.new()
 	add_child(spawner)
+	await get_tree().process_frame
 	spawner.wave_index = 4
 	spawner._rng.seed = 1
 	var found: Enemy = null
@@ -99,11 +100,68 @@ func _test_fast_enemy() -> void:
 			break
 	_check(found != null, "第 4 波可生成快速怪")
 	if found != null:
-		_check(is_equal_approx(found.max_health, 37.5 * GameConfig.FAST_ENEMY_HP_MULT), "快速怪血量 ×0.6")
-		_check(is_equal_approx(found.speed, 65.5 * GameConfig.FAST_ENEMY_SPEED_MULT), "快速怪速度 ×1.35")
-		_check(is_equal_approx(found.body_radius, 26.0 * 0.9), "快速怪体型 ×0.9")
+		var def := found.kind_def()
+		_check(is_equal_approx(found.max_health,
+			37.5 * def.health_mult * GameConfig.FAST_ENEMY_HP_MULT),
+			"快速怪血量叠乘档位与原型倍率")
+		_check(is_equal_approx(found.speed,
+			65.5 * def.speed_mult * GameConfig.FAST_ENEMY_SPEED_MULT),
+			"快速怪速度叠乘档位与原型倍率")
+		_check(is_equal_approx(found.body_radius, 26.0 * def.size_mult * 0.9),
+			"快速怪体型叠乘原型与档位倍率")
 		_check(found._base_color() == Color(0.20, 0.83, 0.69), "快速怪为青绿色")
 	spawner.queue_free()
+
+
+func _test_boss_runtime() -> void:
+	print("[第 10 波 Boss 运行态]")
+	RunState.start_run()
+	var main := load("res://scenes/game/main.tscn").instantiate() as Main
+	add_child(main)
+	await get_tree().process_frame
+	main.set_process(false)
+
+	main._spawner.wave_index = GameConfig.BOSS_WAVE
+	main._spawner.begin_wave()
+	main._spawner._process(1.99)
+	var boss := _find_boss()
+	_check(boss == null, "Boss 在 2 秒前未出现")
+	main._spawner._process(0.01)
+	boss = _find_boss()
+	_check(boss != null, "Boss 在第 2 秒进入 enemies 组")
+	if boss == null:
+		main.queue_free()
+		return
+
+	var y_before: float = boss.position.y
+	boss._process(1.0)
+	_check(boss.position.y > y_before, "Boss 在运行态中持续下压")
+
+	boss.position = Vector2(main._player.position.x, main._player.position.y - 500.0)
+	main._player._process(0.56)
+	var projectile: Projectile = null
+	for child in main._world.get_children():
+		if child is Projectile:
+			projectile = child
+			break
+	_check(projectile != null, "射程内的 Boss 会成为自动锁敌目标并触发开火")
+	if projectile != null:
+		var hp_before: float = boss.health
+		projectile.position = boss.position
+		projectile._check_hits()
+		_check(boss.health < hp_before, "玩家子弹命中运行态 Boss 并扣血")
+
+	main._spawner._process(60.0)
+	_check(main._spawner.wave_active, "Boss 波超过 30 秒仍保持战斗状态")
+	main.queue_free()
+
+
+func _find_boss() -> Enemy:
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy != null and enemy.kind == Enemy.Kind.BOSS:
+			return enemy
+	return null
 
 
 func _test_restart_reset() -> void:

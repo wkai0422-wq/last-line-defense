@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BondData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1_bond"]
+
+[resource]
+script = ExtResource("1_bond")
+id = &"bond_swift"
+display_name = "疾风羁绊"
+description = "风势渐起，出手越来越快。"
+tag = "swift"
+tiers = [{
+"count": 2,
+"description": "射速 +8%",
+"bonus": {
+"bonus_fire_rate_mult": 0.08
+}
+}, {
+"count": 3,
+"description": "暴击 +5%",
+"bonus": {
+"bonus_crit_chance": 0.05
+}
+}, {
+"count": 4,
+"description": "射速 +12%",
+"bonus": {
+"bonus_fire_rate_mult": 0.12
+}
+}]

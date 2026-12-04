@@ -61,6 +61,50 @@ var equip_chain: int = 0
 ## 4 个通用装备槽，元素为 EquipItem 或 null。
 var equip_slots: Array = [null, null, null, null]
 
+## 主菜单选定的角色 id；start_run() 时由 main 读取并应用，读取后保持不清空
+## （重开一局沿用同一角色），仅在返回主菜单时由选择界面覆盖。
+var pending_character_id: StringName = &""
+
+## 本局实际生效的角色 id（供 HUD / 结算页显示）。
+var character_id: StringName = &""
+var character_name: String = ""
+
+## 角色天赋层（由 CharacterData.apply_to_run() 写入，独立于升级卡 / 装备 / 羁绊）。
+var talent_damage_mult: float = 1.0
+var talent_fire_rate_mult: float = 1.0
+var talent_crit_mult: float = 1.0
+var talent_crit_chance: float = 0.0
+var talent_crit_damage: float = 0.0
+var talent_max_health: float = 0.0
+var talent_regen: float = 0.0
+## 受到伤害的倍率：>1 表示更脆，由玩家受击结算读取。
+var talent_damage_taken_mult: float = 1.0
+var talent_aura_radius_mult: float = 1.0
+var talent_skill_damage_mult: float = 1.0
+
+## 羁绊层（由 Relics 汇总收集品 bonus 后写入）。
+var bond_damage_mult: float = 1.0
+var bond_fire_rate_mult: float = 1.0
+var bond_crit_chance: float = 0.0
+var bond_crit_damage: float = 0.0
+var bond_max_health: float = 0.0
+var bond_regen: float = 0.0
+var bond_xp_mult: float = 1.0
+var bond_damage_reduction: float = 0.0
+var bond_projectile_count: int = 0
+var bond_pierce: int = 0
+var bond_fire_range: float = 0.0
+var bond_projectile_speed: float = 0.0
+var bond_pickup: float = 0.0
+var bond_lifesteal: float = 0.0
+var bond_slow: float = 0.0
+var bond_armor_pen: float = 0.0
+var bond_gold_mult: float = 0.0
+var bond_chain: int = 0
+
+## 消耗品触发的临时伤害增益（加算层，由 Relics 在持续到期后撤回）。
+var temp_damage_buff: float = 0.0
+
 ## upgrade_id -> 已叠加层数
 var taken_upgrades: Dictionary[StringName, int] = {}
 
@@ -96,6 +140,7 @@ func start_run() -> void:
 	equip_slots = [null, null, null, null]
 	_reset_equip_bonus()
 	taken_upgrades.clear()
+	_reset_talent_and_bond()
 	xp_changed.emit(xp, xp_required, level)
 	stat_changed.emit()
 	gold_changed.emit(gold)
@@ -193,77 +238,142 @@ func _reset_equip_bonus() -> void:
 	equip_chain = 0
 
 
-## 最终生效值（升级卡 × 装备）。
+## 重置角色天赋层与羁绊层（开局时调用）。
+func _reset_talent_and_bond() -> void:
+	talent_damage_mult = 1.0
+	talent_fire_rate_mult = 1.0
+	talent_crit_mult = 1.0
+	talent_crit_chance = 0.0
+	talent_crit_damage = 0.0
+	talent_max_health = 0.0
+	talent_regen = 0.0
+	talent_damage_taken_mult = 1.0
+	talent_aura_radius_mult = 1.0
+	talent_skill_damage_mult = 1.0
+	temp_damage_buff = 0.0
+	bond_damage_mult = 1.0
+	bond_fire_rate_mult = 1.0
+	bond_crit_chance = 0.0
+	bond_crit_damage = 0.0
+	bond_max_health = 0.0
+	bond_regen = 0.0
+	bond_xp_mult = 1.0
+	bond_damage_reduction = 0.0
+	bond_projectile_count = 0
+	bond_pierce = 0
+	bond_fire_range = 0.0
+	bond_projectile_speed = 0.0
+	bond_pickup = 0.0
+	bond_lifesteal = 0.0
+	bond_slow = 0.0
+	bond_armor_pen = 0.0
+	bond_gold_mult = 0.0
+	bond_chain = 0
+
+
+## 把收集品 / 羁绊的 bonus 字典写入 bond_* 层，键名对应 RelicData 的 bonus_* 字段。
+func recompute_bond_bonus(bonus: Dictionary) -> void:
+	bond_damage_mult = 1.0 + float(bonus.get("bonus_damage_mult", 0.0))
+	bond_fire_rate_mult = 1.0 + float(bonus.get("bonus_fire_rate_mult", 0.0))
+	bond_crit_chance = float(bonus.get("bonus_crit_chance", 0.0))
+	bond_crit_damage = float(bonus.get("bonus_crit_damage", 0.0))
+	bond_max_health = float(bonus.get("bonus_max_health", 0.0))
+	bond_regen = float(bonus.get("bonus_regen", 0.0))
+	bond_xp_mult = 1.0 + float(bonus.get("bonus_xp_mult", 0.0))
+	bond_damage_reduction = float(bonus.get("bonus_damage_reduction", 0.0))
+	bond_projectile_count = int(bonus.get("bonus_projectile_count", 0))
+	bond_pierce = int(bonus.get("bonus_pierce", 0))
+	bond_fire_range = float(bonus.get("bonus_fire_range", 0.0))
+	bond_projectile_speed = float(bonus.get("bonus_projectile_speed", 0.0))
+	bond_pickup = float(bonus.get("bonus_pickup", 0.0))
+	bond_lifesteal = float(bonus.get("bonus_lifesteal", 0.0))
+	bond_slow = float(bonus.get("bonus_slow", 0.0))
+	bond_armor_pen = float(bonus.get("bonus_armor_pen", 0.0))
+	bond_gold_mult = float(bonus.get("bonus_gold_mult", 0.0))
+	bond_chain = int(bonus.get("bonus_chain", 0))
+	stat_changed.emit()
+
+
+## 最终生效值（升级卡 × 装备 × 角色天赋 × 羁绊 × 临时增益）。
 func total_damage_mult() -> float:
-	return damage_mult * equip_damage_mult
+	return damage_mult * equip_damage_mult * talent_damage_mult * bond_damage_mult + temp_damage_buff
 
 
 func total_fire_rate_mult() -> float:
-	return fire_rate_mult * equip_fire_rate_mult
+	return fire_rate_mult * equip_fire_rate_mult * talent_fire_rate_mult * bond_fire_rate_mult
 
 
 func total_crit_chance() -> float:
-	return clampf(crit_chance + equip_crit_chance, 0.0, 1.0)
+	return clampf(crit_chance + equip_crit_chance + talent_crit_chance + bond_crit_chance, 0.0, 1.0)
+
+
+func total_crit_mult() -> float:
+	return crit_mult * talent_crit_mult
 
 
 func total_max_health_bonus() -> float:
-	return max_health_bonus + equip_max_health
+	return max_health_bonus + equip_max_health + talent_max_health + bond_max_health
 
 
 func total_regen() -> float:
-	return regen_per_second + equip_regen
+	return regen_per_second + equip_regen + talent_regen + bond_regen
 
 
 func total_xp_mult() -> float:
-	return xp_mult * equip_xp_mult
+	return xp_mult * equip_xp_mult * bond_xp_mult
 
 
 func total_damage_reduction() -> float:
-	return clampf(damage_reduction + equip_damage_reduction, 0.0, 0.8)
+	return clampf(damage_reduction + equip_damage_reduction + bond_damage_reduction, 0.0, 0.8)
 
 
 func total_projectile_count() -> int:
-	return projectile_count + equip_projectile_count
+	return projectile_count + equip_projectile_count + bond_projectile_count
 
 
 func total_pierce() -> int:
-	return pierce + equip_pierce
+	return pierce + equip_pierce + bond_pierce
 
 
 func total_fire_range_mult() -> float:
-	return 1.0 + equip_fire_range + fire_range_bonus
+	return 1.0 + equip_fire_range + fire_range_bonus + bond_fire_range
 
 
 func total_projectile_speed_mult() -> float:
-	return 1.0 + equip_projectile_speed + projectile_speed_bonus
+	return 1.0 + equip_projectile_speed + projectile_speed_bonus + bond_projectile_speed
 
 
 func total_pickup_mult() -> float:
-	return 1.0 + equip_pickup
+	return 1.0 + equip_pickup + bond_pickup
 
 
 func total_lifesteal() -> float:
-	return lifesteal + equip_lifesteal
+	return lifesteal + equip_lifesteal + bond_lifesteal
 
 
 func total_slow_on_hit() -> float:
-	return clampf(slow_on_hit + equip_slow, 0.0, 0.7)
+	return clampf(slow_on_hit + equip_slow + bond_slow, 0.0, 0.7)
 
 
 func total_armor_pen() -> float:
-	return clampf(armor_pen + equip_armor_pen, 0.0, 0.9)
+	return clampf(armor_pen + equip_armor_pen + bond_armor_pen, 0.0, 0.9)
 
 
 func total_crit_damage_bonus() -> float:
-	return crit_damage_bonus
+	return crit_damage_bonus + equip_crit_damage + talent_crit_damage + bond_crit_damage
 
 
 func total_chain() -> int:
-	return chain + equip_chain
+	return chain + equip_chain + bond_chain
 
 
 func total_gold_mult() -> float:
-	return (1.0 + gold_bonus) * (1.0 + equip_gold_mult)
+	return (1.0 + gold_bonus) * (1.0 + equip_gold_mult) * (1.0 + bond_gold_mult)
+
+
+## 受到伤害的实际倍率（角色天赋层）；由玩家受击结算读取。
+func total_damage_taken_mult() -> float:
+	return talent_damage_taken_mult
 
 
 func record_upgrade(upgrade_id: StringName) -> void:

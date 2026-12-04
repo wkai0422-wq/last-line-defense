@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"storm_feather"
+display_name = "风暴之羽"
+description = "带电的羽毛，攻击如疾风骤雨。"
+rarity = 2
+price = 40
+kind = 1
+tags = PackedStringArray("swift")
+bonus_fire_rate_mult = 0.1
+bonus_crit_chance = 0.05

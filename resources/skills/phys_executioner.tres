@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"phys_executioner"
+display_name = "处刑者"
+description = "瞄准要害，一击致命。"
+category = 3
+rarity = 2
+max_level = 3
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("hunter", "crit")
+stat_bonus_key = &"crit_chance"
+stat_bonus_per_level = 0.08

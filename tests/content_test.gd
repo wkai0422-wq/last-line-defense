@@ -134,7 +134,10 @@ func _test_legacy_kinds_unchanged() -> void:
 	normal.queue_free()
 
 	var fast := _make_enemy(EnemyKindDef.Archetype.GRUNT, 37.5, 65.5, 14.0, Enemy.Kind.FAST)
-	_check(_near(fast.max_health, 37.5) and _near(fast.speed, 65.5), "快速怪沿用传入数值")
+	_check(_near(fast.max_health, 37.5 * GameConfig.FAST_ENEMY_HP_MULT),
+		"快速怪血量 ×%.1f" % GameConfig.FAST_ENEMY_HP_MULT)
+	_check(_near(fast.speed, 65.5 * GameConfig.FAST_ENEMY_SPEED_MULT),
+		"快速怪速度 ×%.2f" % GameConfig.FAST_ENEMY_SPEED_MULT)
 	_check(_near(fast.body_radius, 26.0 * 0.9), "快速怪体型 ×0.9")
 	_check(fast._base_color() == Color(0.20, 0.83, 0.69), "快速怪仍为青绿色")
 	fast.queue_free()

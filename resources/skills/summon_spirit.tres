@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"summon_spirit"
+display_name = "怨灵"
+description = "怨灵穿墙而过，但它在吸食你的生命。"
+category = 0
+rarity = 1
+max_level = 4
+is_passive = false
+cooldown = 0.00
+tags = PackedStringArray("summon", "spell")
+summon_count = 1
+summon_health_per_level = 25.00
+summon_damage_per_level = 8.00
+negative_effect = "每级最大生命 -5%"

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BondData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1_bond"]
+
+[resource]
+script = ExtResource("1_bond")
+id = &"bond_frost"
+display_name = "霜寒羁绊"
+description = "寒气逼人，冻结敌人的行动。"
+tag = "frost"
+tiers = [{
+"count": 2,
+"description": "减速 +5%",
+"bonus": {
+"bonus_slow": 0.05
+}
+}, {
+"count": 3,
+"description": "破甲 +8%",
+"bonus": {
+"bonus_armor_pen": 0.08
+}
+}, {
+"count": 4,
+"description": "穿透 +1",
+"bonus": {
+"bonus_pierce": 1
+}
+}]

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BondData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1_bond"]
+
+[resource]
+script = ExtResource("1_bond")
+id = &"bond_guard"
+display_name = "守护羁绊"
+description = "层层壁垒，守住最后一道防线。"
+tag = "guard"
+tiers = [{
+"count": 2,
+"description": "减伤 +5%",
+"bonus": {
+"bonus_damage_reduction": 0.05
+}
+}, {
+"count": 3,
+"description": "生命 +20",
+"bonus": {
+"bonus_max_health": 20.0
+}
+}, {
+"count": 4,
+"description": "减伤 +8%",
+"bonus": {
+"bonus_damage_reduction": 0.08
+}
+}]

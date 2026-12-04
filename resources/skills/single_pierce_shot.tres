@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"single_pierce_shot"
+display_name = "穿甲狙击"
+description = "锁定最远处，一枪穿三个。"
+category = 5
+rarity = 0
+max_level = 6
+is_passive = false
+cooldown = 1.80
+tags = PackedStringArray("hunter", "single")
+damage_per_level = 22.00

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"spell_frost_bolt"
+display_name = "寒冰箭"
+description = "冻住它，让它慢下来。"
+category = 2
+rarity = 0
+max_level = 6
+is_passive = false
+cooldown = 0.90
+tags = PackedStringArray("ice", "spell")
+damage_per_level = 8.00

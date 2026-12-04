@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"phys_armor_pierce"
+display_name = "破甲箭"
+description = "无视护甲，一箭穿心。"
+category = 3
+rarity = 1
+max_level = 5
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("hunter", "pierce")
+stat_bonus_key = &"pierce"
+stat_bonus_per_level = 1.00

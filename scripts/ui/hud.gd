@@ -19,6 +19,13 @@ var _gear_label: Label
 var _bottom_label: Label
 var _spawner: EnemySpawner
 var _fx_layer: Node2D
+# 追加：羁绊指示区 + 角色名（构建与刷新见文件末尾的追加函数）
+var _character_label: Label
+var _bond_box: VBoxContainer
+var _bond_button: Button
+var _bond_panel: BondPanel
+var _bond_ui_ready: bool = false
+var _bond_refresh_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -320,10 +327,106 @@ func _on_enemy_died(pos: Vector2, xp: int) -> void:
 
 
 func _on_gold_changed(current: int) -> void:
-	_gold_label.text = "%d" % current
+	_gold_label.text = "金币 %d" % current
 
 
 func _on_notice(text: String) -> void:
 	_notice.text = text
 	_notice_timer = 1.6
 	_notice.modulate.a = 1.0
+
+
+# ---------------------------------------------------------------- 羁绊指示（追加）
+## 追加的羁绊 UI 不在 _ready 里建，改用 _physics_process 懒初始化，
+## 这样无需改动 HUD 既有的 _ready / _process 逻辑。
+
+func _physics_process(delta: float) -> void:
+	if not _bond_ui_ready:
+		_setup_bond_ui()
+	_bond_refresh_timer -= delta
+	if _bond_refresh_timer <= 0.0:
+		_bond_refresh_timer = 0.5
+		_refresh_bonds()
+
+
+func _setup_bond_ui() -> void:
+	_bond_ui_ready = true
+	var save := get_node_or_null("/root/Save")
+	var character_name: String = ""
+	if save != null and save.get("selected_character") != null:
+		character_name = _character_display_name(save.get("selected_character"))
+	if _level_label != null and character_name != "":
+		_level_label.text = "%s  Lv.1" % character_name
+
+	_bond_box = VBoxContainer.new()
+	_bond_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_bond_box.offset_top = 154
+	_bond_box.offset_left = 22
+	_bond_box.offset_right = -22
+	_bond_box.add_theme_constant_override("separation", 2)
+	_bond_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bond_box.visible = false
+	add_child(_bond_box)
+
+	_bond_button = Button.new()
+	_bond_button.text = "羁绊 [B]"
+	_bond_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_bond_button.offset_left = 22
+	_bond_button.offset_bottom = -58
+	_bond_button.offset_top = -96
+	_bond_button.offset_right = 140
+	_bond_button.add_theme_font_size_override("font_size", 20)
+	_bond_button.pressed.connect(_on_bond_button)
+	add_child(_bond_button)
+
+
+func _character_display_name(id) -> String:
+	var pool := CharacterPool.new()
+	var character := pool.get_by_id(id)
+	if character != null:
+		return character.display_name
+	return String(id)
+
+
+func _refresh_bonds() -> void:
+	if _bond_box == null:
+		return
+	var bonds := get_node_or_null("/root/Bonds")
+	var entries: Array = []
+	if bonds != null and bonds.has_method(&"active_bonds"):
+		var result = bonds.call(&"active_bonds")
+		print("[HUD-debug] result type=", typeof(result), " val=", result)
+		entries = result if result is Array else []
+
+	for child in _bond_box.get_children():
+		child.queue_free()
+	if entries.is_empty():
+		_bond_box.visible = false
+		return
+
+	_bond_box.visible = true
+	for i in mini(entries.size(), 4):
+		var entry = entries[i]
+		var bond = entry.get("bond")
+		var tier: int = int(entry.get("tier"))
+		var label := Label.new()
+		label.text = "%s  %d 档" % [bond.display_name, tier]
+		label.add_theme_font_size_override("font_size", 20)
+		label.add_theme_color_override("font_color", BondPanel.TIER_COLORS[clampi(tier, 0, 3)])
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bond_box.add_child(label)
+
+
+func _on_bond_button() -> void:
+	if _bond_panel == null or not is_instance_valid(_bond_panel):
+		_bond_panel = BondPanel.new()
+		add_child(_bond_panel)
+	if _bond_panel.is_open():
+		_bond_panel.close()
+	else:
+		_bond_panel.open()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+		_on_bond_button()

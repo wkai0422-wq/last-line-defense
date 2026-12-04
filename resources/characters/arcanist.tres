@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"arcanist"
+display_name = "秘术师"
+description = "钻研奥术的学者，普攻疲软，但光环广阔、召唤与技能伤害惊人。"
+theme_color = Color(0.55, 0.5, 0.95, 1)
+start_damage_mult = -0.25
+start_fire_rate_mult = -0.1
+start_crit_chance = 0.0
+start_max_health = -15.0
+start_regen = 0.0
+start_damage_reduction = 0.0
+start_projectile_count = 0
+start_pierce = 0
+talent_name = "奥能灌注"
+talent_description = "技能与召唤伤害大幅提升，光环范围更广。"
+talent_positive = "技能伤害 ×1.8，光环范围 ×1.6"
+talent_negative = "普攻伤害与射速降低，生命偏低"
+talent_damage_mult = 1.0
+talent_fire_rate_mult = 1.0
+talent_crit_mult = 1.0
+talent_crit_chance_delta = 0.0
+talent_crit_damage = 0.0
+talent_max_health = 0.0
+talent_regen = 0.0
+talent_damage_taken_mult = 1.0
+talent_aura_radius_mult = 1.6
+talent_skill_damage_mult = 1.8
+skill_pool_weights = {
+"SPELL": 2.0,
+"SUMMON": 2.0,
+"AURA": 1.5,
+"STRIKE": 0.4
+}

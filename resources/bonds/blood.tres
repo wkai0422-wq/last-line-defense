@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BondData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1_bond"]
+
+[resource]
+script = ExtResource("1_bond")
+id = &"bond_blood"
+display_name = "血契羁绊"
+description = "汲取生命，越战越韧。"
+tag = "blood"
+tiers = [{
+"count": 2,
+"description": "回血 +0.5/s",
+"bonus": {
+"bonus_regen": 0.5
+}
+}, {
+"count": 3,
+"description": "吸血 +1%",
+"bonus": {
+"bonus_lifesteal": 0.01
+}
+}, {
+"count": 4,
+"description": "生命 +30",
+"bonus": {
+"bonus_max_health": 30.0
+}
+}]

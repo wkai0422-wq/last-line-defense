@@ -133,10 +133,28 @@ func spawn_one() -> void:
 	var enemy := ENEMY_SCENE.instantiate() as Enemy
 	var x := _rng.randf_range(GameConfig.ARENA_LEFT + 40.0, GameConfig.ARENA_RIGHT - 40.0)
 	enemy.position = Vector2(x, GameConfig.ENEMY_SPAWN_Y - _rng.randf_range(0.0, 60.0))
+	var kind := Enemy.Kind.FAST if _roll_fast() else Enemy.Kind.NORMAL
 	enemy.setup(_wave_health(), _wave_speed(), _wave_damage(), GameConfig.ENEMY_XP_REWARD,
-		wave_index, Enemy.Kind.NORMAL, _roll_archetype())
+		wave_index, kind, _roll_archetype())
 	add_child(enemy)
 	enemy.add_to_group("enemies")
+
+
+## 按波次概率判定快怪：W4 10% / W6 20% / W8-9 30% / W10 20%。
+func _roll_fast() -> bool:
+	var chance := 0.0
+	match wave_index:
+		4:
+			chance = 0.10
+		6:
+			chance = 0.20
+		8, 9:
+			chance = 0.30
+		10:
+			chance = 0.20
+	if chance <= 0.0:
+		return false
+	return _rng.randf() < chance
 
 
 ## 按当前波次从已解锁的原型里加权抽取一种。

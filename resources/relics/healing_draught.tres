@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"healing_draught"
+display_name = "回春药剂"
+description = "立即回复生命。"
+rarity = 0
+price = 15
+kind = 0
+tags = PackedStringArray()
+heal_amount = 40.0

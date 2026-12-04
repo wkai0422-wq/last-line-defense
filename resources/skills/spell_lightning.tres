@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"spell_lightning"
+display_name = "雷击"
+description = "闪电在敌群中跳跃。"
+category = 2
+rarity = 1
+max_level = 5
+is_passive = false
+cooldown = 2.00
+tags = PackedStringArray("lightning", "spell")
+damage_per_level = 14.00

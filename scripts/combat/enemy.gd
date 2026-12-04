@@ -63,8 +63,14 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 		Kind.BOSS:
 			body_radius = 26.0 * GameConfig.BOSS_SIZE_MULT
 			gold_reward = GameConfig.GOLD_BOSS
+		Kind.FAST:
+			body_radius = 26.0 * def.size_mult * 0.9
+			gold_reward = GameConfig.GOLD_NORMAL
+			max_health *= GameConfig.FAST_ENEMY_HP_MULT
+			health = max_health
+			speed *= GameConfig.FAST_ENEMY_SPEED_MULT
 		_:
-			body_radius = 26.0 * def.size_mult * (0.9 if kind == Kind.FAST else 1.0)
+			body_radius = 26.0 * def.size_mult
 			gold_reward = GameConfig.GOLD_NORMAL
 	queue_redraw()
 

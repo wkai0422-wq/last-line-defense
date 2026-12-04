@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"flame_sigil"
+display_name = "烈焰印记"
+description = "刻着火纹的徽记，攻击附带灼烧的暴烈。"
+rarity = 2
+price = 40
+kind = 1
+tags = PackedStringArray("fire")
+bonus_damage_mult = 0.15
+bonus_fire_rate_mult = 0.08

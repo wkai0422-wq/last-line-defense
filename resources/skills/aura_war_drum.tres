@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"aura_war_drum"
+display_name = "战鼓"
+description = "鼓声催人，越战越勇。"
+category = 6
+rarity = 1
+max_level = 5
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("berserk", "aura")
+aura_radius_per_level = 12.00
+aura_damage_per_level = 0.00

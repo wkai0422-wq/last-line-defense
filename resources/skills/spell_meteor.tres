@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"spell_meteor"
+display_name = "陨石"
+description = "天降火雨。"
+category = 2
+rarity = 2
+max_level = 3
+is_passive = false
+cooldown = 6.00
+tags = PackedStringArray("fire", "spell", "aoe")
+damage_per_level = 45.00

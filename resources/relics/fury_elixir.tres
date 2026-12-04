@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"fury_elixir"
+display_name = "狂怒药剂"
+description = "短时间内伤害大幅提升。"
+rarity = 1
+price = 30
+kind = 0
+tags = PackedStringArray()
+damage_buff = 0.4
+duration = 10.0

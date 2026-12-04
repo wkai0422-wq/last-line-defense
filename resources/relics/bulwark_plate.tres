@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"bulwark_plate"
+display_name = "壁垒胸甲"
+description = "厚重的护板，守住每一道防线。"
+rarity = 1
+price = 25
+kind = 1
+tags = PackedStringArray("guard")
+bonus_damage_reduction = 0.06
+bonus_max_health = 20.0

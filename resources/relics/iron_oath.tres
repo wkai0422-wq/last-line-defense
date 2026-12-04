@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"iron_oath"
+display_name = "钢铁誓约"
+description = "誓死不退的信念，越挫越韧。"
+rarity = 2
+price = 40
+kind = 1
+tags = PackedStringArray("guard")
+bonus_regen = 0.8
+bonus_damage_reduction = 0.05

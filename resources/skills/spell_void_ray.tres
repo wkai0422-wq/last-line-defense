@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"spell_void_ray"
+display_name = "虚空射线"
+description = "一道贯穿战场的射线。"
+category = 2
+rarity = 1
+max_level = 4
+is_passive = false
+cooldown = 2.50
+tags = PackedStringArray("void", "spell")
+damage_per_level = 20.00

@@ -17,8 +17,11 @@ GameConfig="*res://scripts/autoload/game_config.gd"
 GameEvents="*res://scripts/autoload/game_events.gd"
 RunState="*res://scripts/autoload/run_state.gd"
 Save="*res://scripts/autoload/save_manager.gd"
+Bonds="*res://scripts/autoload/bond_manager.gd"
+Relics="*res://scripts/autoload/relic_manager.gd"
 Sfx="*res://scripts/audio/sfx.gd"
 ScreenFx="*res://scripts/ui/screen_fx.gd"
+Skills="*res://scripts/autoload/skill_manager.gd"
 
 [display]
 

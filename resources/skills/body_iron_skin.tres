@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"body_iron_skin"
+display_name = "铁皮"
+description = "皮糙肉厚，硬抗伤害。"
+category = 1
+rarity = 0
+max_level = 6
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("guard")
+stat_bonus_key = &"damage_reduction"
+stat_bonus_per_level = 0.04

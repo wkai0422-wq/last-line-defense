@@ -6,9 +6,13 @@ const GAME_SCENE := "res://scenes/game/main.tscn"
 
 var _meta_panel: MetaPanel
 var _stats_label: Label
+## 角色选择界面（惰性创建；若数据层未就绪则退回直接开战）。
+var _character_select: CanvasLayer = null
 
 
 func _ready() -> void:
+	# 角色选择会暂停游戏树，主菜单需在暂停下仍能响应关闭回调。
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = false
 	RunState.end_run()
 	_build_ui()
@@ -96,6 +100,40 @@ func _refresh_stats() -> void:
 
 
 func _on_start_pressed() -> void:
+	# 优先走角色选择；若角色选择脚本尚未落地，直接进入战斗。
+	if _open_character_select():
+		return
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## 尝试打开角色选择界面。成功返回 true。
+## 用 ResourceLoader.exists 探测，避免角色选择脚本缺失时整个主菜单加载失败。
+func _open_character_select() -> bool:
+	if not ResourceLoader.exists("res://scripts/ui/character_select.gd"):
+		return false
+	if _character_select != null and _character_select.has_method("is_open") and _character_select.call("is_open"):
+		return true
+	if _character_select == null:
+		var script := load("res://scripts/ui/character_select.gd") as Script
+		if script == null:
+			return false
+		var node: Object = script.new()
+		if node == null:
+			return false
+		_character_select = node as CanvasLayer
+		if _character_select == null:
+			return false
+		_character_select.name = "CharacterSelect"
+		add_child(_character_select)
+		_character_select.connect("character_chosen", _on_character_chosen)
+	if _character_select.has_method("open"):
+		_character_select.call("open")
+		return true
+	return false
+
+
+func _on_character_chosen(character_id: StringName) -> void:
+	RunState.pending_character_id = character_id
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 

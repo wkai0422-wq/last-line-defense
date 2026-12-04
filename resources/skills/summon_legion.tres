@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"summon_legion"
+display_name = "亡者军团"
+description = "亡者为你而战。"
+category = 0
+rarity = 2
+max_level = 3
+is_passive = false
+cooldown = 0.00
+tags = PackedStringArray("summon", "dark")
+summon_count = 3
+summon_health_per_level = 30.00
+summon_damage_per_level = 4.00

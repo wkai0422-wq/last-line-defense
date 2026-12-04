@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+id = &"aura_frost"
+display_name = "霜寒领域"
+description = "寒气凝滞敌人。"
+category = 6
+rarity = 0
+max_level = 6
+is_passive = true
+cooldown = 0.00
+tags = PackedStringArray("ice", "aura")
+aura_radius_per_level = 16.00
+aura_damage_per_level = 3.00

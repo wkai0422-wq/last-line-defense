@@ -20,7 +20,7 @@ func _ready() -> void:
 	_test_reduction()
 	_test_pierce_and_multishot()
 	_test_fire_range_and_projectile_speed()
-	_test_pickup_radius()
+	await _test_pickup_radius()
 
 	print("")
 	print("==== %d passed, %d failed ====" % [_pass, _fail])
@@ -160,3 +160,14 @@ func _test_pickup_radius() -> void:
 	pickup._process(1.0)
 	pickup._process(0.01)
 	_check(RunState.gold == 2 and pickup.is_queued_for_deletion(), "飞到身边后金币到账")
+
+	RunState.gold_mult = 1.3
+	var boosted := GoldPickup.new()
+	boosted.setup(2, _player.position)
+	_player.get_parent().add_child(boosted)
+	await get_tree().process_frame
+	boosted._process(0.01)
+	await get_tree().process_frame
+	var gained := RunState.gold - 2
+	_check(gained == 3,
+		"局外金币倍率只应用一次（掉落 2 金，实得 %d）" % gained)
