@@ -26,6 +26,7 @@ func _ready() -> void:
 	_shop.shop_closed.connect(_on_shop_closed)
 	_game_over.restart_requested.connect(start_new_run)
 	RunState.level_up.connect(_on_level_up)
+	ScreenFx.attach_target(_world)
 	GameEvents.wave_cleared.connect(_on_wave_cleared)
 	GameEvents.boss_died.connect(_on_boss_died)
 	start_new_run()
@@ -158,6 +159,7 @@ func _on_shop_closed(is_final: bool) -> void:
 # ---------------------------------------------------------------- 升级
 
 func _on_level_up(_level: int) -> void:
+	Sfx.play(&"levelup")
 	_pending_levelups += 1
 	call_deferred("_try_open_upgrade")
 

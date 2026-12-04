@@ -21,6 +21,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group("wave_spawner")
 	_rng.randomize()
 
 
@@ -158,4 +159,5 @@ func spawn_special(kind: int) -> void:
 	enemy.setup(hp, sp, dmg, GameConfig.ENEMY_XP_REWARD * 5, wave_index, kind)
 	add_child(enemy)
 	enemy.add_to_group("enemies")
+	Sfx.play(&"boss")
 	GameEvents.notice.emit("精英来袭" if kind == Enemy.Kind.ELITE else "首领出现")

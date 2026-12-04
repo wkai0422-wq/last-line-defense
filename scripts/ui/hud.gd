@@ -11,6 +11,14 @@ var _gold_label: Label
 var _time_label: Label
 var _notice: Label
 var _notice_timer: float = 0.0
+var _wave_bar: ProgressBar
+var _wave_bar_fill: StyleBoxFlat
+var _boss_box: VBoxContainer
+var _boss_bar: ProgressBar
+var _gear_label: Label
+var _bottom_label: Label
+var _spawner: EnemySpawner
+var _fx_layer: Node2D
 
 
 func _ready() -> void:
@@ -79,6 +87,15 @@ func _ready() -> void:
 	_kill_label = Label.new()
 	_kill_label.text = "击杀 0"
 	info_row.add_child(_kill_label)
+	var gold_icon := Panel.new()
+	gold_icon.custom_minimum_size = Vector2(18, 18)
+	gold_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gold_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon_style := StyleBoxFlat.new()
+	icon_style.bg_color = Color(1.0, 0.84, 0.35)
+	icon_style.set_corner_radius_all(9)
+	gold_icon.add_theme_stylebox_override("panel", icon_style)
+	info_row.add_child(gold_icon)
 	_gold_label = Label.new()
 	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	info_row.add_child(_gold_label)
@@ -87,6 +104,74 @@ func _ready() -> void:
 	_time_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_row.add_child(_time_label)
+
+	# 波次进度条（本波剩余时间）
+	_wave_bar = ProgressBar.new()
+	_wave_bar.show_percentage = false
+	_wave_bar.custom_minimum_size = Vector2(0, 10)
+	_wave_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wave_bar.max_value = GameConfig.WAVE_INTERVAL
+	_wave_bar.value = GameConfig.WAVE_INTERVAL
+	var wave_bg := StyleBoxFlat.new()
+	wave_bg.bg_color = Color(0.12, 0.14, 0.20, 1.0)
+	wave_bg.set_corner_radius_all(5)
+	_wave_bar_fill = StyleBoxFlat.new()
+	_wave_bar_fill.bg_color = Color(0.35, 0.85, 1.0, 1.0)
+	_wave_bar_fill.set_corner_radius_all(5)
+	_wave_bar.add_theme_stylebox_override("background", wave_bg)
+	_wave_bar.add_theme_stylebox_override("fill", _wave_bar_fill)
+	vbox.add_child(_wave_bar)
+
+	# Boss 血条（Boss 波时显示）
+	_boss_box = VBoxContainer.new()
+	_boss_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_box.offset_left = 60
+	_boss_box.offset_right = -60
+	_boss_box.offset_top = 162
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.add_theme_constant_override("separation", 4)
+	_boss_box.visible = false
+	root.add_child(_boss_box)
+	var boss_name := Label.new()
+	boss_name.text = "首领"
+	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_name.add_theme_font_size_override("font_size", 26)
+	boss_name.add_theme_color_override("font_color", Color(0.85, 0.55, 1.0))
+	_boss_box.add_child(boss_name)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.show_percentage = false
+	_boss_bar.custom_minimum_size = Vector2(0, 26)
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var boss_bg := StyleBoxFlat.new()
+	boss_bg.bg_color = Color(0.08, 0.06, 0.12, 0.95)
+	boss_bg.set_corner_radius_all(6)
+	var boss_fill := StyleBoxFlat.new()
+	boss_fill.bg_color = Color(0.85, 0.28, 0.72, 1.0)
+	boss_fill.set_corner_radius_all(6)
+	_boss_bar.add_theme_stylebox_override("background", boss_bg)
+	_boss_bar.add_theme_stylebox_override("fill", boss_fill)
+	_boss_box.add_child(_boss_bar)
+
+	# 底部：装备一览 + 射击 DPS / 击杀
+	var bottom := HBoxContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_left = 22
+	bottom.offset_right = -22
+	bottom.offset_top = -52
+	bottom.offset_bottom = -18
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bottom)
+	_gear_label = Label.new()
+	_gear_label.text = "装备：-"
+	_gear_label.add_theme_font_size_override("font_size", 18)
+	_gear_label.add_theme_color_override("font_color", Color(0.60, 0.66, 0.76))
+	_gear_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(_gear_label)
+	_bottom_label = Label.new()
+	_bottom_label.add_theme_font_size_override("font_size", 18)
+	_bottom_label.add_theme_color_override("font_color", Color(0.60, 0.66, 0.76))
+	_bottom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bottom.add_child(_bottom_label)
 
 	# 中部提示
 	_notice = Label.new()
@@ -101,13 +186,35 @@ func _ready() -> void:
 	GameEvents.player_health_changed.connect(_on_health_changed)
 	GameEvents.wave_started.connect(_on_wave_started)
 	GameEvents.notice.connect(_on_notice)
+	GameEvents.enemy_hit.connect(_on_enemy_hit)
+	GameEvents.gold_collected.connect(_on_gold_collected)
 	RunState.xp_changed.connect(_on_xp_changed)
 	RunState.gold_changed.connect(_on_gold_changed)
+	RunState.stat_changed.connect(_refresh_gear)
 	GameEvents.enemy_died.connect(_on_enemy_died)
 
+	_setup_world_extras()
 	_on_health_changed(GameConfig.PLAYER_MAX_HEALTH, GameConfig.PLAYER_MAX_HEALTH)
 	_on_xp_changed(0, GameConfig.XP_BASE_TO_LEVEL, 1)
 	_on_gold_changed(RunState.gold)
+	_refresh_gear()
+
+
+## 把浮动文字图层挂到 World 下，并创建波次横幅。
+func _setup_world_extras() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var world := parent.get_node_or_null("World")
+	if world != null:
+		_fx_layer = Node2D.new()
+		_fx_layer.name = "FloatingText"
+		_fx_layer.z_index = 200
+		world.add_child(_fx_layer)
+	if parent.get_node_or_null("WaveBanner") == null:
+		var banner := WaveBanner.new()
+		banner.name = "WaveBanner"
+		parent.add_child.call_deferred(banner)
 
 
 func _process(delta: float) -> void:
@@ -116,6 +223,74 @@ func _process(delta: float) -> void:
 	if _notice_timer > 0.0:
 		_notice_timer -= delta
 		_notice.modulate.a = clampf(_notice_timer, 0.0, 1.0)
+	_update_wave_bar()
+	_update_boss_bar()
+	_bottom_label.text = "DPS %d    击杀 %d" % [int(round(_estimate_dps())), RunState.kills]
+
+
+func _update_wave_bar() -> void:
+	if _spawner == null or not is_instance_valid(_spawner):
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as EnemySpawner
+	if _spawner == null:
+		return
+	var remaining: float = _spawner.wave_time_left
+	_wave_bar.max_value = GameConfig.WAVE_INTERVAL
+	_wave_bar.value = remaining
+	var danger: bool = _spawner.wave_active \
+		and _spawner.wave_index != GameConfig.BOSS_WAVE \
+		and remaining <= 5.0
+	if danger:
+		var pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.012)
+		_wave_bar_fill.bg_color = Color(1.0, 0.16 + 0.20 * pulse, 0.16, 1.0)
+	else:
+		_wave_bar_fill.bg_color = Color(0.35, 0.85, 1.0, 1.0)
+
+
+func _update_boss_bar() -> void:
+	var boss: Enemy = null
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy != null and enemy.is_alive() and enemy.kind == Enemy.Kind.BOSS:
+			boss = enemy
+			break
+	if boss == null:
+		_boss_box.visible = false
+		return
+	_boss_box.visible = true
+	_boss_bar.max_value = boss.max_health
+	_boss_bar.value = boss.health
+
+
+## 期望 DPS：单发伤害 × 射速 × 弹道数 × 暴击期望。
+func _estimate_dps() -> float:
+	var per_shot := GameConfig.BASE_WEAPON_DAMAGE * RunState.total_damage_mult()
+	var crit_bonus := RunState.total_crit_chance() * (RunState.crit_mult * (1.0 + RunState.equip_crit_damage) - 1.0)
+	var shots_per_sec := RunState.total_fire_rate_mult() / GameConfig.BASE_FIRE_INTERVAL
+	return per_shot * (1.0 + crit_bonus) * shots_per_sec * RunState.total_projectile_count()
+
+
+func _refresh_gear() -> void:
+	var names: PackedStringArray = []
+	for slot in RunState.equip_slots:
+		names.append("-" if slot == null else String(slot.display_name))
+	_gear_label.text = "装备：" + " · ".join(names)
+
+
+func _on_enemy_hit(pos: Vector2, damage: float, is_crit: bool) -> void:
+	if _fx_layer == null:
+		return
+	var text := str(int(round(damage)))
+	if is_crit:
+		text += "!"
+	var jitter := Vector2(randf_range(-14.0, 14.0), randf_range(-6.0, 6.0))
+	var color := Color(1.0, 0.92, 0.45) if is_crit else Color(0.95, 0.97, 1.0)
+	FloatText.spawn(_fx_layer, text, color, pos + jitter, is_crit)
+
+
+func _on_gold_collected(amount: int, pos: Vector2) -> void:
+	if _fx_layer == null:
+		return
+	FloatText.spawn(_fx_layer, "+%d" % amount, Color(1.0, 0.84, 0.35), pos)
 
 
 func _fmt_time(t: float) -> String:
@@ -138,12 +313,14 @@ func _on_wave_started(index: int) -> void:
 	_wave_label.text = "第 %d 波" % index
 
 
-func _on_enemy_died(_pos: Vector2, _xp: int) -> void:
+func _on_enemy_died(pos: Vector2, xp: int) -> void:
 	_kill_label.text = "击杀 %d" % RunState.kills
+	if _fx_layer != null:
+		FloatText.spawn(_fx_layer, "+%d XP" % xp, Color(0.55, 0.95, 0.60), pos + Vector2(0, 30))
 
 
 func _on_gold_changed(current: int) -> void:
-	_gold_label.text = "金币 %d" % current
+	_gold_label.text = "%d" % current
 
 
 func _on_notice(text: String) -> void:

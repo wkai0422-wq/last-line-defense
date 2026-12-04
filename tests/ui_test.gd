@@ -1,0 +1,95 @@
+extends Node
+## UI 组件测试：浮动文字、波次横幅、HUD 波次进度条。
+## 运行：godot_console --headless --path F:\Godot res://tests/ui_test.tscn
+
+var _pass := 0
+var _fail := 0
+
+
+func _ready() -> void:
+	RunState.start_run()
+	await _test_float_text()
+	_test_float_text_crit()
+	_test_banner_text()
+	await _test_hud_wave_bar()
+
+	print("")
+	print("==== %d passed, %d failed ====" % [_pass, _fail])
+	get_tree().quit(0 if _fail == 0 else 1)
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		_pass += 1
+		print("  PASS  ", label)
+	else:
+		_fail += 1
+		print("  FAIL  ", label)
+
+
+func _test_float_text() -> void:
+	var fx := FloatText.spawn(self, "24", Color.WHITE, Vector2(200, 400))
+	var start_y: float = fx.position.y
+	fx._process(0.2)
+	_check(fx.position.y < start_y, "浮动文字向上飘")
+	_check(fx.modulate.a < 1.0, "浮动文字开始淡出")
+	_check(not fx.is_queued_for_deletion(), "生命周期内不销毁")
+	for i in 10:
+		fx._process(0.1)
+	_check(fx.is_queued_for_deletion(), "淡出结束后自毁")
+	await get_tree().process_frame
+
+
+func _test_float_text_crit() -> void:
+	var normal := FloatText.spawn(self, "10", Color.WHITE, Vector2.ZERO, false)
+	var crit := FloatText.spawn(self, "99!", Color.YELLOW, Vector2.ZERO, true)
+	_check(crit.label.get_theme_font_size("font_size") > normal.label.get_theme_font_size("font_size"),
+		"暴击数字字号更大")
+	_check(crit.modulate.a == 1.0, "暴击文字初始不透明")
+	normal.queue_free()
+	crit.queue_free()
+
+
+func _test_banner_text() -> void:
+	var banner := WaveBanner.new()
+	add_child(banner)
+	_check(banner.banner_text(1) == "第 1 波", "普通波横幅文本")
+	_check(banner.banner_text(GameConfig.ELITE_WAVE) == "精英来袭", "精英波横幅文本")
+	_check(banner.banner_text(GameConfig.BOSS_WAVE) == "首领降临", "Boss 波横幅文本")
+	_check(banner.banner_color(GameConfig.BOSS_WAVE) != banner.banner_color(1), "Boss 横幅配色不同")
+	banner.show_wave(3)
+	_check(banner.headline.text == "第 3 波", "show_wave 更新横幅标题")
+	banner.queue_free()
+
+
+func _test_hud_wave_bar() -> void:
+	var main := Node.new()
+	main.name = "Main"
+	add_child(main)
+	var world := Node2D.new()
+	world.name = "World"
+	main.add_child(world)
+	var spawner := EnemySpawner.new()
+	world.add_child(spawner)
+	spawner.set_process(false)
+	var hud := HUD.new()
+	main.add_child(hud)
+	hud.set_process(false)
+	await get_tree().process_frame
+
+	_check(main.get_node_or_null("World/FloatingText") != null, "HUD 建立浮动文字图层")
+	_check(main.get_node_or_null("WaveBanner") != null, "HUD 建立波次横幅")
+
+	spawner.wave_active = true
+	spawner.wave_time_left = 20.0
+	hud._process(0.0)
+	var first: float = hud._wave_bar.value
+	_check(is_equal_approx(first, 20.0), "波次进度条初始值等于剩余时间")
+
+	spawner.wave_time_left = 12.0
+	hud._process(0.0)
+	_check(hud._wave_bar.value < first, "时间流逝后进度条值变小")
+
+	spawner.wave_time_left = 3.0
+	hud._process(0.0)
+	_check(hud._wave_bar_fill.bg_color.r 

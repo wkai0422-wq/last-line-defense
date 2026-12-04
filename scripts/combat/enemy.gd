@@ -83,6 +83,8 @@ func _die() -> void:
 	# 击杀给玩家加经验（会触发 level_up → 三选一升级卡）
 	RunState.add_xp(xp_reward)
 	_spawn_gold()
+	Sfx.play(&"die")
+	ScreenFx.shake(GameConfig.SHAKE_KILL_SPECIAL if is_special() else GameConfig.SHAKE_KILL)
 	if kind == Kind.BOSS:
 		GameEvents.boss_died.emit()
 	queue_free()

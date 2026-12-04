@@ -61,6 +61,8 @@ func take_damage(amount: float) -> void:
 	_invuln = GameConfig.PLAYER_HIT_INVULN
 	GameEvents.player_hit.emit(reduced)
 	GameEvents.player_health_changed.emit(health, max_health)
+	Sfx.play(&"hurt")
+	ScreenFx.shake(GameConfig.SHAKE_HURT)
 	queue_redraw()
 	if health <= 0.0:
 		died.emit()
@@ -126,6 +128,7 @@ func _fire_at(target: Enemy) -> void:
 		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce())
 		get_parent().add_child(bullet)
 	_recoil = 1.0
+	Sfx.play(&"fire")
 
 
 func _draw() -> void:

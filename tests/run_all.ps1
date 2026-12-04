@@ -31,6 +31,8 @@ Run-Scene "res://tests/combat_test.tscn" "战斗数值联动"
 Run-Scene "res://tests/elite_boss_test.tscn" "精英与Boss"
 Run-Scene "res://tests/levelup_test.tscn" "击杀升级链路"
 Run-Scene "res://tests/damage_test.tscn" "受击链路"
+Run-Scene "res://tests/audio_test.tscn" "音效与屏幕反馈"
+Run-Scene "res://tests/ui_test.tscn" "UI组件（浮动文字/横幅/HUD）"
 
 Write-Host ""
 if ($failed -eq 0) {

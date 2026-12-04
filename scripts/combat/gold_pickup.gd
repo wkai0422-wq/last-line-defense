@@ -40,6 +40,7 @@ func _process(delta: float) -> void:
 
 func _collect() -> void:
 	RunState.add_gold(value)
+	GameEvents.gold_collected.emit(value, global_position)
 	queue_free()
 
 

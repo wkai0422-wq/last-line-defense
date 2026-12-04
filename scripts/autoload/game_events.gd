@@ -6,6 +6,7 @@ signal player_health_changed(current: float, maximum: float)
 signal player_hit(amount: float)
 signal enemy_died(position: Vector2, xp_reward: int)
 signal enemy_hit(position: Vector2, damage: float, is_crit: bool)
+signal gold_collected(amount: int, position: Vector2)
 signal wave_started(wave_index: int)
 signal wave_cleared(wave_index: int)
 signal boss_died

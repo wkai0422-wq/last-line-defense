@@ -45,6 +45,9 @@ func _check_hits() -> void:
 		_hit_ids[id] = true
 		GameEvents.enemy_hit.emit(enemy.position, damage, is_crit)
 		enemy.take_damage(damage)
+		Sfx.play(&"hit")
+		if is_crit:
+			ScreenFx.flash()
 
 		if pierce_left <= 0:
 			queue_free()

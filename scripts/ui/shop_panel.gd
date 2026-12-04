@@ -12,6 +12,8 @@ var _refresh_cost: int = GameConfig.SHOP_REFRESH_BASE
 var _pending_item: EquipItem = null
 var _wave: int = 1
 var _status: Label
+var _gold_label: Label
+var _shown_gold: int = -1
 
 
 func _ready() -> void:
@@ -87,11 +89,14 @@ func _build_ui(is_final: bool) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 
-	var gold := Label.new()
-	gold.text = "金币 %d" % RunState.gold
-	gold.add_theme_font_size_override("font_size", 34)
-	gold.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
-	head.add_child(gold)
+	_gold_label = Label.new()
+	_gold_label.text = "金币 %d" % RunState.gold
+	_gold_label.add_theme_font_size_override("font_size", 34)
+	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
+	head.add_child(_gold_label)
+	if _shown_gold >= 0 and _shown_gold != RunState.gold:
+		call_deferred("_bounce_gold")
+	_shown_gold = RunState.gold
 
 	# 装备槽
 	vbox.add_child(_section_label("装备槽（%d/%d）" % [_equipped_count(), GameConfig.EQUIP_SLOT_COUNT]))
@@ -189,6 +194,16 @@ func _section_label(text: String) -> Label:
 	return l
 
 
+## 金币变化后让数字弹一下，强化消费反馈。
+func _bounce_gold() -> void:
+	if _gold_label == null or not is_instance_valid(_gold_label):
+		return
+	_gold_label.pivot_offset = _gold_label.size * 0.5
+	_gold_label.scale = Vector2(1.35, 1.35)
+	var tw := create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_gold_label, "scale", Vector2.ONE, 0.45)
+
+
 func _equipped_count() -> int:
 	var n := 0
 	for s in RunState.equip_slots:
@@ -220,6 +235,7 @@ func _make_slot_button(index: int) -> Button:
 		btn.text = item.display_name
 		sb.bg_color = Color(c.r * 0.18, c.g * 0.18, c.b * 0.24, 0.96)
 		sb.border_color = c
+		sb.set_border_width_all(4)
 		btn.disabled = _pending_item == null
 		btn.pressed.connect(_on_slot_pressed.bind(index))
 	btn.add_theme_stylebox_override("normal", sb)
@@ -265,7 +281,16 @@ func _make_offer_button(item: EquipItem) -> Button:
 	affix.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(affix)
 
-	btn.disabled = RunState.gold < item.price
+	var affordable: bool = RunState.gold >= item.price
+	var tag := Label.new()
+	tag.text = "可购买" if affordable else "买不起"
+	tag.add_theme_font_size_override("font_size", 19)
+	tag.add_theme_color_override("font_color",
+		Color(0.55, 0.92, 0.60) if affordable else Color(0.85, 0.45, 0.42))
+	box.add_child(tag)
+
+	btn.disabled = not affordable
+	btn.modulate.a = 1.0 if affordable else 0.55
 	btn.pressed.connect(_on_buy.bind(item))
 	return btn
 
@@ -281,6 +306,7 @@ func _on_buy(item: EquipItem) -> void:
 			RunState.equip_slots[i] = item
 			RunState.recompute_equip_bonus()
 			_offers.erase(item)
+			Sfx.play(&"coin")
 			GameEvents.notice.emit("装备 %s" % item.display_name)
 			_build_ui(false)
 			return
@@ -303,6 +329,7 @@ func _on_slot_pressed(index: int) -> void:
 	RunState.equip_slots[index] = _pending_item
 	RunState.recompute_equip_bonus()
 	_offers.erase(_pending_item)
+	Sfx.play(&"coin")
 	GameEvents.notice.emit("换下 %s，装上 %s" % [old.display_name, _pending_item.display_name])
 	_pending_item = null
 	_build_ui(false)
@@ -349,6 +376,7 @@ func _on_train() -> void:
 	RunState.record_upgrade(&"_train")
 	RunState.damage_mult += GameConfig.TRAIN_DAMAGE_STEP
 	RunState.stat_changed.emit()
+	Sfx.play(&"coin")
 	_build_ui(false)
 
 

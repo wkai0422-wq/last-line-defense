@@ -90,3 +90,20 @@ const PLAYER_HIT_INVULN := 0.45
 # --- 升级 ---
 const UPGRADE_CHOICES := 3
 const RARITY_WEIGHTS := {"common": 62.0, "rare": 28.0, "epic": 10.0}
+
+# --- 音效 / 打击感 ---
+## 播放器池大小：同帧多个音效轮流占位，防止互相打断。
+const SFX_POOL_SIZE := 12
+## 各音效音量（dB）。
+const SFX_VOLUMES := {
+	&"fire": -16.0, &"hit": -15.0, &"die": -11.0,
+	&"levelup": -7.0, &"coin": -9.0, &"boss": -4.0, &"hurt": -9.0,
+}
+## 屏幕震动：玩家受击 / 普通怪死亡 / 精英·Boss 死亡（像素）。
+const SHAKE_HURT := 6.0
+const SHAKE_KILL := 1.2
+const SHAKE_KILL_SPECIAL := 10.0
+const SHAKE_DURATION := 0.18
+## 暴击白闪。
+const FLASH_ALPHA := 0.28
+const FLASH_DURATION := 0.09
