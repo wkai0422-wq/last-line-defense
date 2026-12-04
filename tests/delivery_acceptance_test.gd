@@ -101,12 +101,17 @@ func _test_fast_enemy() -> void:
 	_check(found != null, "第 4 波可生成快速怪")
 	if found != null:
 		var def := found.kind_def()
+		# 第 4 波基准数值由 GameConfig 推导，避免调整成长曲线后测试假失败。
+		var w := 4
+		var base_hp := GameConfig.ENEMY_BASE_HEALTH + (w - 1) * GameConfig.ENEMY_HEALTH_GROWTH
+		var base_speed := GameConfig.ENEMY_BASE_SPEED + (w - 1) * GameConfig.ENEMY_SPEED_GROWTH
 		_check(is_equal_approx(found.max_health,
-			37.5 * def.health_mult * GameConfig.FAST_ENEMY_HP_MULT),
+			base_hp * def.health_mult * GameConfig.FAST_ENEMY_HP_MULT),
 			"快速怪血量叠乘档位与原型倍率")
 		_check(is_equal_approx(found.speed,
-			65.5 * def.speed_mult * GameConfig.FAST_ENEMY_SPEED_MULT),
-			"快速怪速度叠乘档位与原型倍率")
+			base_speed * def.speed_mult * GameConfig.FAST_ENEMY_SPEED_MULT),
+			"快速怪速度叠乘档位与原型倍率（期望 %.1f，实得 %.1f）" % [
+				base_speed * def.speed_mult * GameConfig.FAST_ENEMY_SPEED_MULT, found.speed])
 		_check(is_equal_approx(found.body_radius, 26.0 * def.size_mult * 0.9),
 			"快速怪体型叠乘原型与档位倍率")
 		_check(found._base_color() == Color(0.20, 0.83, 0.69), "快速怪为青绿色")

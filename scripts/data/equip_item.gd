@@ -29,6 +29,8 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var bonus_armor_pen: float = 0.0
 @export var bonus_gold_mult: float = 0.0
 @export var bonus_chain: int = 0
+@export var bonus_ricochet: int = 0
+@export var bonus_spread: float = 0.0
 
 
 func rarity_name() -> String:
@@ -90,6 +92,10 @@ func affix_lines() -> PackedStringArray:
 		lines.append("金币 +%d%%" % int(round(bonus_gold_mult * 100.0)))
 	if bonus_chain != 0:
 		lines.append("弹射 +%d" % bonus_chain)
+	if bonus_ricochet != 0:
+		lines.append("反弹 +%d" % bonus_ricochet)
+	if bonus_spread > 0.0:
+		lines.append("散射 +%d°" % int(round(rad_to_deg(bonus_spread))))
 	return lines
 
 

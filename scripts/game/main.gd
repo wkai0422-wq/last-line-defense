@@ -261,6 +261,8 @@ func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
 	RunState.armor_pen = clampf(RunState.armor_pen + upgrade.armor_pen_add, 0.0, 0.9)
 	RunState.gold_bonus += upgrade.gold_mult_add
 	RunState.chain += upgrade.chain_add
+	RunState.ricochet = mini(RunState.ricochet + upgrade.ricochet_add, 3)
+	RunState.spread_bonus += upgrade.spread_add
 	RunState.stat_changed.emit()
 	GameEvents.upgrade_applied.emit(upgrade.id, upgrade.title)
 	call_deferred("_try_open_upgrade")

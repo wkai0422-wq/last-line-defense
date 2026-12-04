@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"ricochet"
+title = "折返弹道"
+description = "子弹飞到射程边缘折返 1 次（每次伤害 75%）"
+rarity = 2
+max_stacks = 3
+ricochet_add = 1

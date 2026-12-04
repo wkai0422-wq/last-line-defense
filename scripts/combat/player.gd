@@ -115,7 +115,10 @@ func _fire_at(target: Enemy) -> void:
 	var count := maxi(1, RunState.total_projectile_count())
 	var speed := GameConfig.BASE_PROJECTILE_SPEED * RunState.total_projectile_speed_mult()
 	var base_dir := (target.position - position).normalized()
-	var spread := deg_to_rad(7.0)
+	# 散射：弹道越多基础张角越大，再叠加装备/羁绊提供的额外散射。
+	var spread := deg_to_rad(GameConfig.SPREAD_PER_EXTRA_BULLET) + RunState.total_spread() / float(maxi(count - 1, 1))
+	var fire_range := GameConfig.BASE_FIRE_RANGE * RunState.total_fire_range_mult()
+	var ricochet := RunState.total_ricochet()
 	for i in count:
 		var offset := (float(i) - (count - 1) * 0.5) * spread
 		var dir := base_dir.rotated(offset)
@@ -125,7 +128,8 @@ func _fire_at(target: Enemy) -> void:
 			dmg *= RunState.crit_mult * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus()
 		var bullet := PROJECTILE_SCENE.instantiate() as Projectile
 		bullet.position = position + Vector2(0, -GameConfig.PLAYER_RADIUS * 0.8)
-		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce(), RunState.total_chain())
+		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce(), RunState.total_chain(),
+			ricochet, RunState.character_element, fire_range)
 		get_parent().add_child(bullet)
 	_recoil = 1.0
 	Sfx.play(&"fire")

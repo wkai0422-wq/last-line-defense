@@ -18,6 +18,13 @@ const PLAYER_RADIUS := 34.0
 const BASE_WEAPON_DAMAGE := 10.0
 const BASE_FIRE_INTERVAL := 0.55
 const BASE_FIRE_RANGE := 900.0
+## 每多一发弹道额外张开的角度（度）。单发时散射为 0，全弹道都打在准星上。
+const SPREAD_PER_EXTRA_BULLET := 7.0
+## 元素克制：克制时伤害倍率，被克制 / 同属性时的倍率。
+const ELEMENT_WEAK_MULT := 1.5
+const ELEMENT_RESIST_MULT := 0.6
+## 反弹每次衰减的伤害比例。
+const RICOCHET_DAMAGE_DECAY := 0.75
 const BASE_PROJECTILE_SPEED := 900.0
 const BASE_PROJECTILE_RADIUS := 7.0
 
@@ -31,8 +38,10 @@ const WAVE_INTERVAL := 30.0
 ## 本波剩余时间低于该值时停止刷新普通怪（留出清场窗口）。
 const WAVE_STOP_SPAWN_AT := 1.0
 const SPAWN_INTERVAL_START := 1.15
-const SPAWN_INTERVAL_MIN := 0.28
-const SPAWN_INTERVAL_DECAY := 0.075
+const SPAWN_INTERVAL_MIN := 0.42
+## 每波刷怪间隔的递减量。原为 0.075，第 6 波时涌入速度是玩家清场速度的 2.8 倍，
+## 导致「前 5 波满血、第 6 波 9 秒内暴毙」的断崖。降到 0.05 让曲线线性可控。
+const SPAWN_INTERVAL_DECAY := 0.05
 
 # --- 精英 / Boss ---
 const ELITE_WAVE := 5
@@ -77,9 +86,13 @@ const ENEMY_HEALTH_GROWTH := 6.5
 const ENEMY_HEALTH_LATE_BASE := 50.0
 const ENEMY_HEALTH_GROWTH_LATE := 2.0
 const ENEMY_BASE_SPEED := 52.0
-const ENEMY_SPEED_GROWTH := 4.5
+## 每波怪物加速量。原为 4.5，配合旧的刷怪衰减会让第 6 波同时「又多又快」；
+## 降到 3.0 把压力增长摊到 10 波里。
+const ENEMY_SPEED_GROWTH := 3.0
 const ENEMY_BASE_DAMAGE := 8.0
-const ENEMY_DAMAGE_GROWTH := 1.5
+## 每波接触伤害增长。原为 1.5，第 6 波 15.5 点伤害配合 0.45s 无敌帧，
+## 7 次命中就打死满血玩家；降到 1.0 让中期的每次失误都可挽回。
+const ENEMY_DAMAGE_GROWTH := 1.0
 const FAST_ENEMY_HP_MULT := 0.6
 const FAST_ENEMY_SPEED_MULT := 1.35
 const ENEMY_TOUCH_COOLDOWN := 0.8

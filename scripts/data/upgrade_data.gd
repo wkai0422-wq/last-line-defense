@@ -37,6 +37,10 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var gold_mult_add: float = 0.0
 ## 命中后弹射次数。
 @export var chain_add: int = 0
+## 弹道反弹次数：子弹飞到射程边缘折返，可多次命中。
+@export var ricochet_add: int = 0
+## 额外散射角度（弧度）：弹道张得更开，覆盖面更广但单发更容易打空。
+@export var spread_add: float = 0.0
 
 
 func rarity_name() -> String:

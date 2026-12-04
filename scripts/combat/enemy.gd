@@ -27,6 +27,8 @@ var _blocking: bool = false
 var _hit_flash: float = 0.0
 var _wobble: float = 0.0
 var _shot_timer: float = 0.0
+## 元素属性：玩家子弹按克制表结算伤害倍率，BOSS 固定为虚空（无克制关系）。
+var _element: int = Element.Type.NONE
 ## 命中减速：比例与剩余时间，取最强的一次覆盖。
 var _slow_ratio: float = 0.0
 var _slow_timer: float = 0.0
@@ -72,7 +74,28 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 		_:
 			body_radius = 26.0 * def.size_mult
 			gold_reward = GameConfig.GOLD_NORMAL
+	_element = _default_element()
 	queue_redraw()
+
+
+## 敌人元素按原型分配：普通杂兵无属性，快速兵雷，重甲兵物理，远程兵毒，
+## 分裂兵自然，精英固定火（高威胁），BOSS 固定虚空（不被任何元素克制）。
+func _default_element() -> int:
+	match kind:
+		Kind.BOSS:
+			return Element.Type.VOID
+		Kind.ELITE:
+			return Element.Type.FIRE
+	match archetype:
+		EnemyKindDef.Archetype.RUNNER:
+			return Element.Type.LIGHTNING
+		EnemyKindDef.Archetype.BRUTE:
+			return Element.Type.PHYSICAL
+		EnemyKindDef.Archetype.SHOOTER:
+			return Element.Type.POISON
+		EnemyKindDef.Archetype.SPLITTER:
+			return Element.Type.NATURE
+	return Element.Type.NONE
 
 
 func kind_def() -> EnemyKindDef:
@@ -102,6 +125,7 @@ func display_name() -> String:
 
 
 ## armor_pen 为无视护甲的比例（0.2 = 目标 25% 护甲只剩 5% 生效）。
+## 元素克制由调用方（Projectile）先乘进 amount，这里只处理护甲。
 func take_damage(amount: float, armor_pen: float = 0.0) -> void:
 	if health <= 0.0:
 		return
@@ -111,6 +135,11 @@ func take_damage(amount: float, armor_pen: float = 0.0) -> void:
 	if health <= 0.0:
 		_die()
 	queue_redraw()
+
+
+## 敌人携带的元素属性，默认由原型决定（见 _default_element）。
+func element() -> int:
+	return _element
 
 
 ## 叠加减速：比例取较大值，持续时间取较长值，避免多段命中互相打断。

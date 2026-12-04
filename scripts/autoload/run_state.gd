@@ -37,6 +37,14 @@ var crit_damage_bonus: float = 0.0
 var armor_pen: float = 0.0
 var gold_bonus: float = 0.0
 var chain: int = 0
+## 弹道反弹次数：子弹撞到边界或飞出射程后折返，每次反弹伤害衰减。
+var ricochet: int = 0
+## 散射角度加成（弧度）：在基础扇形上额外张开，0 表示只有多重弹道。
+var spread_bonus: float = 0.0
+## 元素伤害加成（按元素 id 加算，例如 {Element.Type.FIRE: 0.25}）。
+var element_damage_bonus: Dictionary = {}
+## 角色主元素：玩家子弹默认携带的元素，NONE 表示无属性。
+var character_element: int = Element.Type.NONE
 
 ## 装备层加成（与升级卡分开累加，最后合并生效）。
 var equip_damage_mult: float = 1.0
@@ -57,6 +65,8 @@ var equip_slow: float = 0.0
 var equip_armor_pen: float = 0.0
 var equip_gold_mult: float = 0.0
 var equip_chain: int = 0
+var equip_ricochet: int = 0
+var equip_spread: float = 0.0
 
 ## 4 个通用装备槽，元素为 EquipItem 或 null。
 var equip_slots: Array = [null, null, null, null]
@@ -101,6 +111,8 @@ var bond_slow: float = 0.0
 var bond_armor_pen: float = 0.0
 var bond_gold_mult: float = 0.0
 var bond_chain: int = 0
+var bond_ricochet: int = 0
+var bond_spread: float = 0.0
 
 ## 消耗品触发的临时伤害增益（加算层，由 Relics 在持续到期后撤回）。
 var temp_damage_buff: float = 0.0
@@ -135,6 +147,10 @@ func start_run() -> void:
 	armor_pen = 0.0
 	gold_bonus = 0.0
 	chain = 0
+	ricochet = 0
+	spread_bonus = 0.0
+	element_damage_bonus.clear()
+	character_element = Element.Type.NONE
 	gold = 0
 	gold_mult = 1.0
 	equip_slots = [null, null, null, null]
@@ -213,6 +229,10 @@ func recompute_equip_bonus() -> void:
 		equip_armor_pen += item.bonus_armor_pen
 		equip_gold_mult += item.bonus_gold_mult
 		equip_chain += item.bonus_chain
+		equip_ricochet += item.bonus_ricochet
+		equip_spread += item.bonus_spread
+	# 减伤上限必须在循环外夹取：放在循环内会把每件装备的累计值反复截断，
+	# 导致「装备越多减伤反而越低」。
 	equip_damage_reduction = minf(equip_damage_reduction, 0.6)
 	stat_changed.emit()
 
@@ -236,6 +256,8 @@ func _reset_equip_bonus() -> void:
 	equip_armor_pen = 0.0
 	equip_gold_mult = 0.0
 	equip_chain = 0
+	equip_ricochet = 0
+	equip_spread = 0.0
 
 
 ## 重置角色天赋层与羁绊层（开局时调用）。
@@ -291,6 +313,8 @@ func recompute_bond_bonus(bonus: Dictionary) -> void:
 	bond_armor_pen = float(bonus.get("bonus_armor_pen", 0.0))
 	bond_gold_mult = float(bonus.get("bonus_gold_mult", 0.0))
 	bond_chain = int(bonus.get("bonus_chain", 0))
+	bond_ricochet = int(bonus.get("bonus_ricochet", 0))
+	bond_spread = float(bonus.get("bonus_spread", 0.0))
 	stat_changed.emit()
 
 
@@ -365,6 +389,23 @@ func total_crit_damage_bonus() -> float:
 
 func total_chain() -> int:
 	return chain + equip_chain + bond_chain
+
+
+## 弹道反弹次数（升级卡 + 装备 + 羁绊），上限 3 次防止无脑刷屏。
+func total_ricochet() -> int:
+	return clampi(ricochet + equip_ricochet + bond_ricochet, 0, 3)
+
+
+## 额外散射角度（弧度）。基础扇形由弹道数量决定，这里叠加装备与羁绊的额外张角。
+func total_spread() -> float:
+	return maxf(0.0, spread_bonus + equip_spread + bond_spread)
+
+
+## 当前元素对该敌人的伤害倍率（克制 1.5 倍、被克制 0.6 倍、同属性 0.6 倍）。
+func element_multiplier(defend_element: int) -> float:
+	var mult := Element.multiplier(character_element, defend_element)
+	var bonus := float(element_damage_bonus.get(character_element, 0.0))
+	return mult * (1.0 + bonus)
 
 
 func total_gold_mult() -> float:

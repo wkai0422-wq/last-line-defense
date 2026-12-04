@@ -48,7 +48,12 @@ func shake(strength: float) -> void:
 
 
 func flash() -> void:
+	flash_color(Color(1, 1, 1))
+
+
+## 指定颜色的闪光：元素克制命中时用元素色，让玩家看到「打对了属性」。
+func flash_color(color: Color) -> void:
 	var t := create_tween()
 	t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_flash_rect.color = Color(1, 1, 1, GameConfig.FLASH_ALPHA)
+	_flash_rect.color = Color(color.r, color.g, color.b, GameConfig.FLASH_ALPHA)
 	t.tween_property(_flash_rect, "color:a", 0.0, GameConfig.FLASH_DURATION)

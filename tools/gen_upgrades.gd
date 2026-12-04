@@ -159,6 +159,24 @@ const CARDS: Array[Dictionary] = [
 		"chain_add": 1,
 	},
 	{
+		"file": "ricochet.tres",
+		"id": &"ricochet",
+		"title": "折返弹道",
+		"desc": "子弹飞到射程边缘折返 1 次（每次伤害 75%）",
+		"rarity": 2,
+		"max_stacks": 3,
+		"ricochet_add": 1,
+	},
+	{
+		"file": "spread.tres",
+		"id": &"spread",
+		"title": "扩散射击",
+		"desc": "散射张角 +18°，覆盖更广",
+		"rarity": 1,
+		"max_stacks": 4,
+		"spread_add": 0.314,
+	},
+	{
 		"file": "fire_range.tres",
 		"id": &"fire_range",
 		"title": "长管准星",
@@ -216,6 +234,8 @@ func _to_tres(card: Dictionary) -> String:
 		"armor_pen_add",
 		"gold_mult_add",
 		"chain_add",
+		"ricochet_add",
+		"spread_add",
 	]:
 		if card.has(key):
 			lines.append("%s = %s" % [key, _fmt(card[key])])

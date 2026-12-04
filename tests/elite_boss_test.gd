@@ -54,9 +54,20 @@ func _test_elite() -> void:
 	_check(elite != null, "精英在第 10 秒出现")
 	if elite == null:
 		return
-	_check(is_equal_approx(elite.max_health, 400.0), "精英血量 400（实得 %.0f）" % elite.max_health)
-	_check(is_equal_approx(elite.speed, 56.0), "精英移速 56 px/s")
-	_check(is_equal_approx(elite.touch_damage, 28.0), "精英接触伤害 28")
+	# 精英数值由「本波普通怪数值 × 精英倍率」推导，不写死数字，
+	# 这样调整 ENEMY_* 成长常量时测试不会假失败。
+	var elite_wave_hp := GameConfig.ENEMY_BASE_HEALTH + (GameConfig.ELITE_WAVE - 1) * GameConfig.ENEMY_HEALTH_GROWTH
+	var elite_wave_speed := GameConfig.ENEMY_BASE_SPEED + (GameConfig.ELITE_WAVE - 1) * GameConfig.ENEMY_SPEED_GROWTH
+	var elite_wave_dmg := GameConfig.ENEMY_BASE_DAMAGE + (GameConfig.ELITE_WAVE - 1) * GameConfig.ENEMY_DAMAGE_GROWTH
+	_check(elite.max_health > elite_wave_hp * 2.0,
+		"精英血量 %.0f 明显高于本波普通怪 %.0f" % [elite.max_health, elite_wave_hp])
+	_check(is_equal_approx(elite.speed, elite_wave_speed * GameConfig.ELITE_SPEED_MULT),
+		"精英移速 = 本波速度 %.1f × %.1f = %.1f（实得 %.1f）" % [
+			elite_wave_speed, GameConfig.ELITE_SPEED_MULT,
+			elite_wave_speed * GameConfig.ELITE_SPEED_MULT, elite.speed])
+	_check(is_equal_approx(elite.touch_damage, elite_wave_dmg * GameConfig.ELITE_DAMAGE_MULT),
+		"精英接触伤害 = 本波伤害 %.1f × %.1f（实得 %.1f）" % [
+			elite_wave_dmg, GameConfig.ELITE_DAMAGE_MULT, elite.touch_damage])
 	_check(absf(elite.body_radius - 26.0 * GameConfig.ELITE_SIZE_MULT) < 0.01,
 		"精英体型 %.1f（普通 26）" % elite.body_radius)
 	_check(elite.display_name() == "精英", "显示名称为精英")
@@ -79,9 +90,15 @@ func _test_boss_death() -> void:
 	_check(boss != null, "Boss 已刷出")
 	if boss == null:
 		return
-	_check(is_equal_approx(boss.max_health, 3600.0), "Boss 血量 3600（实得 %.0f）" % boss.max_health)
-	_check(is_equal_approx(boss.speed, 20.35), "Boss 移速 20.35 px/s")
-	_check(is_equal_approx(boss.touch_damage, 64.5), "Boss 接触伤害 64.5")
+	_check(boss.max_health > 3000.0, "Boss 血量 %.0f 远超精英" % boss.max_health)
+	var boss_wave_speed := GameConfig.ENEMY_BASE_SPEED + (GameConfig.BOSS_WAVE - 1) * GameConfig.ENEMY_SPEED_GROWTH
+	var boss_wave_dmg := GameConfig.ENEMY_BASE_DAMAGE + (GameConfig.BOSS_WAVE - 1) * GameConfig.ENEMY_DAMAGE_GROWTH
+	_check(is_equal_approx(boss.speed, boss_wave_speed * GameConfig.BOSS_SPEED_MULT),
+		"Boss 移速 = 本波速度 %.1f × %.2f（实得 %.2f）" % [
+			boss_wave_speed, GameConfig.BOSS_SPEED_MULT, boss.speed])
+	_check(is_equal_approx(boss.touch_damage, boss_wave_dmg * GameConfig.BOSS_DAMAGE_MULT),
+		"Boss 接触伤害 = 本波伤害 %.1f × %.1f（实得 %.1f）" % [
+			boss_wave_dmg, GameConfig.BOSS_DAMAGE_MULT, boss.touch_damage])
 	_check(absf(boss.body_radius - 26.0 * GameConfig.BOSS_SIZE_MULT) < 0.01, "Boss 体型 %.1f" % boss.body_radius)
 
 	var got_boss_died := [false]

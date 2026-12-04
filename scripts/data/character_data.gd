@@ -19,6 +19,11 @@ extends Resource
 @export var start_damage_reduction: float = 0.0
 @export var start_projectile_count: int = 0
 @export var start_pierce: int = 0
+## 射程倍率：1.0 为基准（约 900px，覆盖屏幕纵向 2/3）。
+## 短射程角色爆发更高，长射程角色更安全但单发伤害偏低。
+@export var start_fire_range_mult: float = 1.0
+## 主元素：子弹默认携带的元素，命中时按克制表结算。
+@export var element_type: int = Element.Type.NONE
 
 # --- 专属天赋被动 ---
 @export var talent_name: String = ""
@@ -55,6 +60,9 @@ func apply_to_run(run: RunState) -> void:
 	run.damage_reduction += start_damage_reduction
 	run.projectile_count += start_projectile_count
 	run.pierce += start_pierce
+	# 射程是倍率型字段，用加算偏移表达（0.0 表示基准）。
+	run.fire_range_bonus += start_fire_range_mult - 1.0
+	run.character_element = element_type
 
 	run.talent_damage_mult = talent_damage_mult
 	run.talent_fire_rate_mult = talent_fire_rate_mult

@@ -1,6 +1,7 @@
 class_name Projectile
 extends Node2D
-## 玩家子弹：直线向上飞行，命中敌人后结算伤害。
+## 玩家子弹：直线飞行，命中敌人后结算伤害。
+## 支持穿透、连锁弹射、边界反弹、元素克制与射程限制。
 ## 用 _draw 画占位图形，不依赖任何美术资源。
 
 const HIT_RADIUS := 10.0
@@ -10,26 +11,45 @@ var damage: float = 10.0
 var is_crit: bool = false
 var pierce_left: int = 0
 var chain_left: int = 0
+var ricochet_left: int = 0
+## 携带元素，命中时按克制表放大或衰减伤害。
+var element_type: int = Element.Type.NONE
 
 var _hit_ids: Dictionary[int, bool] = {}
 var _life: float = 3.0
+## 出生点与最大飞行距离：超出射程就消失，体现「不同角色射程不同」。
+var _origin: Vector2 = Vector2.ZERO
+var _max_distance: float = 900.0
+var _travelled: float = 0.0
 
 
 func setup(dir: Vector2, speed: float, p_damage: float, p_crit: bool, p_pierce: int,
-		p_chain: int = 0) -> void:
+		p_chain: int = 0, p_ricochet: int = 0,
+		p_element: int = Element.Type.NONE, p_range: float = 900.0) -> void:
 	velocity = dir.normalized() * speed
 	damage = p_damage
 	is_crit = p_crit
 	pierce_left = p_pierce
 	chain_left = p_chain
+	ricochet_left = p_ricochet
+	element_type = p_element
+	_origin = position
+	_max_distance = maxf(p_range, 60.0)
 
 
 func _process(delta: float) -> void:
-	position += velocity * delta
+	var step := velocity * delta
+	position += step
+	_travelled += step.length()
 	_life -= delta
-	if _life <= 0.0 or position.y < -80.0:
+	if _life <= 0.0:
 		queue_free()
 		return
+	if _travelled >= _max_distance:
+		# 射程耗尽：有反弹次数就在射程边缘折返，否则直接消失。
+		if not _try_ricochet():
+			queue_free()
+			return
 	_check_hits()
 
 
@@ -46,11 +66,16 @@ func _check_hits() -> void:
 			continue
 
 		_hit_ids[id] = true
-		GameEvents.enemy_hit.emit(enemy.position, damage, is_crit)
-		enemy.take_damage(damage, RunState.total_armor_pen())
+		var mult := Element.multiplier(element_type, enemy.element())
+		var final_damage := damage * mult
+		GameEvents.enemy_hit.emit(enemy.position, final_damage, is_crit)
+		enemy.take_damage(final_damage, RunState.total_armor_pen())
 		_apply_on_hit(enemy)
 		Sfx.play(&"hit")
-		if is_crit:
+		if mult > 1.0:
+			# 克制命中给一次元素色闪光，让玩家能感知到克制生效。
+			ScreenFx.flash_color(Element.color_of(element_type))
+		elif is_crit:
 			ScreenFx.flash()
 
 		if pierce_left <= 0:
@@ -86,6 +111,22 @@ func _chain_to(from_enemy: Enemy) -> bool:
 	return true
 
 
+## 反弹：把飞行方向沿竖直轴翻转并回到射程内，伤害每次衰减 25%。
+func _try_ricochet() -> bool:
+	if ricochet_left <= 0:
+		return false
+	ricochet_left -= 1
+	damage *= 0.75
+	velocity.y = -velocity.y
+	# 把位置拉回射程边界内侧，避免同一帧反复触发。
+	var overflow := _travelled - _max_distance
+	position -= velocity.normalized() * overflow
+	_travelled = 0.0
+	_origin = position
+	_life = maxf(_life, 1.2)
+	return true
+
+
 func _nearest_unhit(origin: Vector2) -> Enemy:
 	var best: Enemy = null
 	var best_dist := INF
@@ -101,6 +142,12 @@ func _nearest_unhit(origin: Vector2) -> Enemy:
 
 
 func _draw() -> void:
-	var color := Color(1.0, 0.92, 0.35) if is_crit else Color(0.55, 0.92, 1.0)
+	var color := Element.color_of(element_type)
+	if is_crit:
+		color = color.lightened(0.35)
 	draw_circle(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS, color)
 	draw_circle(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS * 0.45, Color(1, 1, 1, 0.9))
+	# 有反弹次数时画一圈描边，方便肉眼确认反弹弹。
+	if ricochet_left > 0:
+		draw_arc(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS + 3.0, 0.0, TAU, 16,
+			Color(1, 1, 1, 0.7), 1.5)

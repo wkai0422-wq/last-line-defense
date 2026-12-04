@@ -264,8 +264,11 @@ func _test_runstate_layer_merge() -> void:
 	var frost_shard := load("res://resources/relics/frost_shard.tres") as RelicData
 	_check(frost_shard != null, "霜寒碎片可加载")
 	_check(RunState.total_regen() >= arcanist.talent_regen, "总回血含角色天赋层")
-	# 秘术师天赋只影响光环，不给射程加成，射程倍率应保持基准 1.0
-	_check(_near(RunState.total_fire_range_mult(), 1.0), "秘术师光环不影响射程基础")
+	# 秘术师天赋只影响光环，但角色本身带 1.35 倍射程（远程法师定位），
+	# 所以这里断言的是「射程等于角色配置值」而不是「等于基准 1.0」。
+	_check(_near(RunState.total_fire_range_mult(), arcanist.start_fire_range_mult),
+		"秘术师射程 = 角色配置 %.2f（实得 %.2f）" % [
+			arcanist.start_fire_range_mult, RunState.total_fire_range_mult()])
 
 	var guard_dr := RunState.total_damage_reduction()
 	_check(guard_dr >= 0.0, "总减伤非负")

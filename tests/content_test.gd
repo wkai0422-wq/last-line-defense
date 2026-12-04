@@ -292,11 +292,11 @@ func _test_wave_gating() -> void:
 # ---------------------------------------------------------------- 升级卡
 
 func _test_upgrade_cards() -> void:
-	print("[18 张升级卡]")
+	print("[升级卡]")
 	var pool := UpgradePool.new()
 	pool.load_from_dir("res://resources/upgrades")
 	var cards := pool.all()
-	_check(cards.size() == 18, "加载到 18 张升级卡（实得 %d）" % cards.size())
+	_check(cards.size() == 20, "加载到 20 张升级卡（实得 %d）" % cards.size())
 
 	var ids := {}
 	for card in cards:
@@ -304,13 +304,14 @@ func _test_upgrade_cards() -> void:
 		_check(card.id != &"" and card.title != "" and card.description != "",
 			"卡 %s 的 id/标题/描述均非空" % card.id)
 		_check(card.max_stacks > 0, "卡 %s 可叠加 %d 层" % [card.title, card.max_stacks])
-	_check(ids.size() == cards.size(), "18 张卡 id 互不重复")
+	_check(ids.size() == cards.size(), "升级卡 id 互不重复")
 
 	var effect_fields := [
 		"damage_mult_add", "fire_rate_mult_add", "projectile_count_add", "crit_chance_add",
 		"pierce_add", "max_health_add", "regen_add", "xp_mult_add", "damage_reduction_add",
 		"lifesteal_add", "projectile_speed_add", "slow_on_hit_add", "kill_heal_add",
 		"crit_damage_add", "armor_pen_add", "gold_mult_add", "chain_add", "fire_range_add",
+		"ricochet_add", "spread_add",
 	]
 	for card in cards:
 		var total := 0.0
