@@ -161,7 +161,7 @@ func _test_bonds_recompute() -> void:
 	_check(_near(float(total.get("bonus_fire_rate_mult", 0.0)), 0.1), "第 2 档射速 +10% 汇总")
 	_check(float(total.get("bonus_damage_mult", 0.0)) == 0.0, "第 2 档不含额外伤害（仅第 1 档有）")
 
-	Bonds.recompute({"frost": 4, "blood": 2, "swift": 3})
+	Bonds.recompute({"ice": 4, "berserk": 2, "hunter": 3})
 	_check(Bonds.active_bonds().size() == 3, "3 条羁绊激活")
 	var total2 := Bonds.total_bonus()
 	_check(int(total2.get("bonus_pierce", 0)) == 1, "霜寒第 3 档穿透 +1 汇总")

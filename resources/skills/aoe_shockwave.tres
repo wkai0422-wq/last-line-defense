@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"aoe_shockwave"
 display_name = "冲击波"
 description = "震开身边所有敌人。"

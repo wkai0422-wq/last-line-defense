@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"body_breath"
 display_name = "吐纳"
 description = "调息吐纳，缓慢恢复。"

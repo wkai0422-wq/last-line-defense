@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"body_golden_bell"
 display_name = "金钟罩"
 description = "刀枪不入，但出手变慢。"

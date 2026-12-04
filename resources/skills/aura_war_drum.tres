@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"aura_war_drum"
 display_name = "战鼓"
 description = "鼓声催人，越战越勇。"

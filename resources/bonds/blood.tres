@@ -7,7 +7,7 @@ script = ExtResource("1_bond")
 id = &"bond_blood"
 display_name = "血契羁绊"
 description = "汲取生命，越战越韧。"
-tag = "blood"
+tag = "berserk"
 tiers = [{
 "count": 2,
 "description": "回血 +0.5/s",

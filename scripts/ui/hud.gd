@@ -394,8 +394,7 @@ func _refresh_bonds() -> void:
 	var bonds := get_node_or_null("/root/Bonds")
 	var entries: Array = []
 	if bonds != null and bonds.has_method(&"active_bonds"):
-		var result = bonds.call(&"active_bonds")
-		print("[HUD-debug] result type=", typeof(result), " val=", result)
+		var result: Variant = bonds.call(&"active_bonds")
 		entries = result if result is Array else []
 
 	for child in _bond_box.get_children():

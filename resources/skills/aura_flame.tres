@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"aura_flame"
 display_name = "烈焰领域"
 description = "脚下燃烧的火圈。"

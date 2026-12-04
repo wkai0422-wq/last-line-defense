@@ -145,6 +145,8 @@ func _make_character_card(character) -> Button:
 	name_label.text = "%s   %s" % [_field(character, "display_name", ""), _field(character, "description", "")]
 	name_label.add_theme_font_size_override("font_size", 30)
 	name_label.add_theme_color_override("font_color", theme_color)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.custom_minimum_size = Vector2(0, 44)
 	box.add_child(name_label)
 
 	var talent_name := Label.new()

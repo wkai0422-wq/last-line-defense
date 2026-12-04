@@ -7,7 +7,7 @@ script = ExtResource("1_bond")
 id = &"bond_arcane"
 display_name = "奥术羁绊"
 description = "汇聚法术，射程与弹道一起变强。"
-tag = "arcane"
+tag = "spell"
 tiers = [{
 "count": 2,
 "description": "射程 +10%",

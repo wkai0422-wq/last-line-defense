@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"summon_spirit"
 display_name = "怨灵"
 description = "怨灵穿墙而过，但它在吸食你的生命。"

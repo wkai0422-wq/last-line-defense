@@ -11,6 +11,34 @@ signal skill_upgraded(skill_id: StringName, level: int)
 var learned: Dictionary = {}
 ## skill_id -> SkillData 注册表（由外部在加载数据后填充）
 var _registry: Dictionary = {}
+## 技能池，扫描 res://resources/skills 后填充；抽卡走 draw()。
+var pool: SkillPool = null
+
+
+func _ready() -> void:
+	# autoload 的 _ready 早于全局类注册完成，直接 load 会拿到 null。
+	# 推到下一帧再扫描，避开这个时序问题。
+	call_deferred(&"load_all")
+
+
+## 扫描技能目录，注册全部 SkillData 并建立技能池。
+## 目录缺失时静默跳过，保证纯数据测试与无技能场景仍可运行。
+func load_all(dir: String = "res://resources/skills") -> void:
+	if pool != null:
+		return
+	var probe := DirAccess.open(dir)
+	if probe == null:
+		return
+	probe.list_dir_begin()
+	probe.list_dir_end()
+	var loaded := SkillPool.new()
+	loaded.load_from_dir(dir)
+	var skills: Array = loaded.all()
+	if skills.is_empty():
+		return
+	pool = loaded
+	for skill in skills:
+		register(skill)
 
 func reset() -> void:
 	learned.clear()

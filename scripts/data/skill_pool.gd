@@ -6,6 +6,7 @@ extends RefCounted
 var _skills: Array[SkillData] = []
 
 ## 扫描目录下全部 .tres 并加载为 SkillData。
+## 单个文件加载失败只跳过并告警，不让整个技能池崩掉。
 func load_from_dir(dir: String) -> void:
 	_skills.clear()
 	var d := DirAccess.open(dir)
@@ -14,7 +15,9 @@ func load_from_dir(dir: String) -> void:
 		if not file_name.ends_with(".tres"):
 			continue
 		var skill := load(dir.path_join(file_name)) as SkillData
-		assert(skill != null, "技能加载失败: %s" % file_name)
+		if skill == null:
+			push_warning("技能加载失败，已跳过: %s" % file_name)
+			continue
 		_skills.append(skill)
 
 func all() -> Array[SkillData]:

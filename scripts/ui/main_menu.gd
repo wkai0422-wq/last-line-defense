@@ -20,6 +20,28 @@ func _ready() -> void:
 	_meta_panel.name = "MetaPanel"
 	add_child(_meta_panel)
 	_meta_panel.closed.connect(_refresh_stats)
+	# 无人值守模式（AUTOPLAY=1）跳过菜单与角色选择，直接开一局。
+	if OS.get_environment("AUTOPLAY") == "1":
+		call_deferred("_autoplay_boot")
+
+
+## 无人值守启动：用第一个角色直接进入战斗场景。
+func _autoplay_boot() -> void:
+	var characters := _load_characters()
+	if not characters.is_empty():
+		RunState.pending_character_id = characters[0].id
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## 读取角色列表；数据层缺失时返回空数组。
+func _load_characters() -> Array:
+	if not ClassDB.class_exists("CharacterPool"):
+		return []
+	var pool: Object = ClassDB.instantiate("CharacterPool")
+	if pool == null:
+		return []
+	pool.call(&"load_from_dir", "res://resources/characters")
+	return pool.call(&"all")
 
 
 func _build_ui() -> void:

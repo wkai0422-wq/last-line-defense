@@ -15,7 +15,7 @@ func _ready() -> void:
 	_test_pool_category_and_tag()
 	_test_skills_learn()
 	_test_skills_all_tags()
-	await _test_draw_filters_maxed()
+	_test_draw_filters_maxed()
 	_test_summon_attacks()
 	_test_aura_tick()
 
@@ -108,7 +108,7 @@ func _test_skills_learn() -> void:
 	Skills.reset()
 	var pool := SkillPool.new()
 	pool.load_from_dir("res://resources/skills")
-	var wolf := null
+	var wolf: SkillData = null
 	for s in pool.all():
 		if String(s.id) == "summon_wolf":
 			wolf = s
@@ -121,7 +121,7 @@ func _test_skills_learn() -> void:
 	_check(lv1 == 1 and Skills.level_of(wolf.id) == 1, "首次学习为 1 级")
 	var lv2 := Skills.learn(wolf)
 	_check(lv2 == 2 and Skills.level_of(wolf.id) == 2, "再学习变为 2 级")
-	for i in 3..wolf.max_level:
+	for i in range(3, wolf.max_level + 1):
 		Skills.learn(wolf)
 	_check(Skills.level_of(wolf.id) == wolf.max_level, "学到 max_level=%d" % wolf.max_level)
 	var after := Skills.learn(wolf)
@@ -147,7 +147,7 @@ func _test_skills_all_tags() -> void:
 	Skills.learn(b)
 	Skills.learn(b)
 	var tags := Skills.all_tags()
-	_check(tags.has("fire") and int(tags["fire"]) == 5,
+	_check(tags.has("fire") and int(tags.get("fire", 0)) == 5,
 		"all_tags 火标签总等级 = 5（实得 %s）" % tags.get("fire", 0))
 	for tag in a.tags:
 		_check(tags.has(tag), "all_tags 覆盖技能 a 的全部标签")
@@ -163,7 +163,7 @@ func _test_draw_filters_maxed() -> void:
 	rng.seed = 2024
 	for s in pool.all():
 		Skills.register(s)
-		for i in s.max_level:
+		for i in range(s.max_level):
 			Skills.learn(s)
 	var picked := pool.draw(5, RunState, rng)
 	_check(picked.is_empty(), "全部满级时抽卡应为空（实得 %d 张）" % picked.size())
@@ -197,7 +197,7 @@ func _test_summon_attacks() -> void:
 	var before := near.health
 	summon._attack(near)
 	_check(near.health < before, "召唤物近身攻击造成伤害（%.1f -> %.1f）" % [before, near.health])
-	_check(not far.health < 100.0, "远处敌人受不到攻击")
+	_check(not (far.health < 100.0), "远处敌人受不到攻击")
 
 	near.queue_free()
 	far.queue_free()

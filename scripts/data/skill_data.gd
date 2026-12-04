@@ -83,7 +83,46 @@ func description_at_level(lv: int) -> String:
 	if aura_damage_per_level != 0.0:
 		parts.append("光环伤害 +%d" % int(aura_damage_per_level * lv))
 	if stat_bonus_key != &"" and stat_bonus_per_level != 0.0:
-		parts.append("%s +%d" % [String(stat_bonus_key), int(stat_bonus_per_level * lv)])
+		parts.append("%s +%s" % [_stat_label(stat_bonus_key), _fmt_bonus(stat_bonus_per_level * lv)])
 	if negative_effect != "":
-		parts.append("负面：%s" % negative_effect)
-	return " | ".join(parts)
+		parts.append("代价：%s" % negative_effect)
+	return " ｜ ".join(parts)
+
+
+## stat_bonus_key 是程序内部字段名，展示时要换成玩家看得懂的说法。
+func _stat_label(key: StringName) -> String:
+	match key:
+		&"damage_mult":
+			return "伤害"
+		&"fire_rate_mult":
+			return "射速"
+		&"crit_chance":
+			return "暴击率"
+		&"crit_mult":
+			return "暴击伤害"
+		&"max_health":
+			return "最大生命"
+		&"regen_per_second":
+			return "每秒回血"
+		&"damage_reduction":
+			return "减伤"
+		&"projectile_count":
+			return "弹道"
+		&"pierce":
+			return "穿透"
+		&"fire_range":
+			return "射程"
+		&"projectile_speed":
+			return "弹速"
+		&"lifesteal":
+			return "吸血"
+		&"move_speed":
+			return "移速"
+	return String(key)
+
+
+## 小于 1 的增量按百分比展示，避免出现「暴击率 +0」这种没信息量的文字。
+func _fmt_bonus(value: float) -> String:
+	if absf(value) < 1.0:
+		return "%.0f%%" % (value * 100.0)
+	return "%d" % int(round(value))

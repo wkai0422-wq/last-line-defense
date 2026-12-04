@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"aura_frost"
 display_name = "霜寒领域"
 description = "寒气凝滞敌人。"

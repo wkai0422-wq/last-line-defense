@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
 
 [resource]
+script = ExtResource("1_skill")
 id = &"spell_void_ray"
 display_name = "虚空射线"
 description = "一道贯穿战场的射线。"

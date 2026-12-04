@@ -277,6 +277,8 @@ func _to_tres(skill: Dictionary) -> String:
 	lines.append("[ext_resource type=\"Script\" path=\"res://scripts/data/skill_data.gd\" id=\"1_skill\"]")
 	lines.append("")
 	lines.append("[resource]")
+	# 必须显式写出脚本绑定，否则 load() 拿到的是裸 Resource，脚本不会挂上。
+	lines.append("script = ExtResource(\"1_skill\")")
 	lines.append("id = &\"%s\"" % skill["id"])
 	lines.append("display_name = \"%s\"" % skill["name"])
 	lines.append("description = \"%s\"" % skill["desc"])

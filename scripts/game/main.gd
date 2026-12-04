@@ -7,6 +7,7 @@ extends Node2D
 @onready var _world: Node2D = $World
 @onready var _player: Player = $World/Player
 @onready var _spawner: EnemySpawner = $World/Spawner
+@onready var _skill_runner: SkillRunner = $World/Player/SkillRunner
 @onready var _hud: HUD = $HUD
 @onready var _upgrade_panel: UpgradePanel = $UpgradePanel
 @onready var _shop: ShopPanel = $ShopPanel
@@ -23,6 +24,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	_player.died.connect(_on_player_died)
 	_upgrade_panel.upgrade_chosen.connect(_on_upgrade_chosen)
+	_upgrade_panel.skill_chosen.connect(_on_skill_chosen)
 	_shop.shop_closed.connect(_on_shop_closed)
 	_game_over.restart_requested.connect(start_new_run)
 	_game_over.menu_requested.connect(_on_menu_requested)
@@ -45,6 +47,12 @@ func start_new_run() -> void:
 	if is_instance_valid(Bonds):
 		Bonds.recompute({})
 	RunState.start_run()
+	# 技能等级也是局内状态，新局从零开始；重置放在 start_run 之后，
+	# 让技能层读到的属性是这一局的干净基线。
+	if is_instance_valid(Skills):
+		Skills.reset()
+	if is_instance_valid(_skill_runner):
+		_skill_runner.reset()
 	RunState.apply_meta_bonuses(get_node_or_null("/root/Save"))
 	_apply_character()
 	_player.reset()
@@ -173,9 +181,21 @@ func _log_state(tag: String) -> void:
 	for s in RunState.equip_slots:
 		if s != null:
 			gear.append(String(s.display_name))
-	print("[STATE] %s wave=%d t=%.1f lv=%d hp=%.0f/%.0f kills=%d gold=%d gear=%s" % [
+	# 技能与羁绊是构筑主体，日志里一并带上，方便回放一局的成长路径。
+	var skill_list: Array[String] = []
+	if is_instance_valid(Skills):
+		for id in Skills.learned.keys():
+			skill_list.append("%s%d" % [String(id), Skills.level_of(id)])
+	var bond_list: Array[String] = []
+	if is_instance_valid(Bonds):
+		for e in Bonds.active_bonds():
+			bond_list.append("%s:%d" % [String(e["bond"].display_name), int(e["tier"])])
+	print("[STATE] %s wave=%d t=%.1f lv=%d hp=%.0f/%.0f kills=%d gold=%d gear=%s skills=%s bonds=%s" % [
 		tag, _spawner.wave_index, RunState.survival_time, RunState.level,
-		hp, max_hp, RunState.kills, RunState.gold, ",".join(gear) if gear.size() > 0 else "-"
+		hp, max_hp, RunState.kills, RunState.gold,
+		",".join(gear) if gear.size() > 0 else "-",
+		",".join(skill_list) if skill_list.size() > 0 else "-",
+		",".join(bond_list) if bond_list.size() > 0 else "-"
 	])
 
 
@@ -211,14 +231,14 @@ func _try_open_upgrade() -> void:
 		call_deferred("_autoplay_upgrade")
 
 
-## 无人值守模式：自动选第一张升级卡。
+## 无人值守模式：自动选第一张卡。
 func _autoplay_upgrade() -> void:
 	if not _upgrade_panel.is_open():
 		return
-	if _upgrade_panel._cards.is_empty():
+	if _upgrade_panel._views.is_empty():
 		return
 	_log_state("升级")
-	_upgrade_panel._on_card_pressed(_upgrade_panel._cards[0])
+	_upgrade_panel._on_card_pressed(_upgrade_panel._views[0])
 
 
 func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
@@ -245,6 +265,24 @@ func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
 	GameEvents.upgrade_applied.emit(upgrade.id, upgrade.title)
 	call_deferred("_try_open_upgrade")
 	call_deferred("_try_open_shop")
+
+
+## 技能卡：等级由面板内的 Skills.learn() 增加，这里只做联动。
+## 技能标签决定羁绊档位，所以每次学/升级都要重算羁绊加成。
+func _on_skill_chosen(skill: SkillData, new_level: int) -> void:
+	if skill == null:
+		return
+	_sync_bonds_from_skills()
+	GameEvents.notice.emit("%s Lv.%d" % [skill.display_name, new_level])
+	call_deferred("_try_open_upgrade")
+	call_deferred("_try_open_shop")
+
+
+## 把已学技能的标签汇总喂给羁绊系统。
+func _sync_bonds_from_skills() -> void:
+	if not is_instance_valid(Bonds) or not is_instance_valid(Skills):
+		return
+	Bonds.recompute(Skills.all_tags())
 
 
 # ---------------------------------------------------------------- 结算

@@ -90,6 +90,8 @@ const PLAYER_HIT_INVULN := 0.45
 # --- 升级 ---
 const UPGRADE_CHOICES := 3
 const RARITY_WEIGHTS := {"common": 62.0, "rare": 28.0, "epic": 10.0}
+## 每次升级额外出现技能卡的独立概率（第 1 张技能卡保底，不受此值影响）。
+const SKILL_CARD_CHANCE := 0.45
 
 # --- 音效 / 打击感 ---
 ## 播放器池大小：同帧多个音效轮流占位，防止互相打断。

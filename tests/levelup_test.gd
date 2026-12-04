@@ -73,10 +73,10 @@ func _test_upgrade_panel_opens() -> void:
 	panel.open()
 	await get_tree().process_frame
 	_check(panel.is_open(), "升级面板已打开")
-	_check(panel._cards.size() == GameConfig.UPGRADE_CHOICES, "共 %d 张卡可选" % panel._cards.size())
+	_check(panel._views.size() == GameConfig.UPGRADE_CHOICES, "共 %d 张卡可选" % panel._views.size())
 	_check(get_tree().paused, "打开面板时游戏暂停")
 	# 选一张后应关闭并恢复
-	var picked: UpgradeData = panel._cards[0]
+	var picked: UpgradePanel.CardView = panel._views[0]
 	panel._on_card_pressed(picked)
 	await get_tree().process_frame
 	_check(not panel.is_open(), "选卡后面板关闭")

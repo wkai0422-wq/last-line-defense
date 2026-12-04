@@ -7,7 +7,7 @@ script = ExtResource("1_bond")
 id = &"bond_swift"
 display_name = "疾风羁绊"
 description = "风势渐起，出手越来越快。"
-tag = "swift"
+tag = "hunter"
 tiers = [{
 "count": 2,
 "description": "射速 +8%",

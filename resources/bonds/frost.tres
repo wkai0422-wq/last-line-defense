@@ -7,7 +7,7 @@ script = ExtResource("1_bond")
 id = &"bond_frost"
 display_name = "霜寒羁绊"
 description = "寒气逼人，冻结敌人的行动。"
-tag = "frost"
+tag = "ice"
 tiers = [{
 "count": 2,
 "description": "减速 +5%",
