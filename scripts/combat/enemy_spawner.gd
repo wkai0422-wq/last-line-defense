@@ -121,6 +121,16 @@ func _wave_health() -> float:
 	return GameConfig.ENEMY_HEALTH_LATE_BASE + (wave_index - 5) * GameConfig.ENEMY_HEALTH_GROWTH_LATE
 
 
+## 玩家当前的理论 DPS，用来给 Boss 定血量。
+## 固定倍率会让 Boss 在成型 build 面前几秒融化，在裸装面前又硬得离谱；
+## 按 DPS 反推才能保证每局的 Boss 战都落在「打得动但有压力」的区间。
+func _player_dps() -> float:
+	var per_shot := GameConfig.BASE_WEAPON_DAMAGE * RunState.total_damage_mult()
+	var crit_bonus := RunState.total_crit_chance() * (RunState.crit_mult * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus() - 1.0)
+	var shots_per_sec := RunState.total_fire_rate_mult() / GameConfig.BASE_FIRE_INTERVAL
+	return per_shot * (1.0 + crit_bonus) * shots_per_sec * RunState.total_projectile_count()
+
+
 func _wave_speed() -> float:
 	return GameConfig.ENEMY_BASE_SPEED + (wave_index - 1) * GameConfig.ENEMY_SPEED_GROWTH
 
@@ -184,7 +194,12 @@ func spawn_special(kind: int) -> void:
 	var sp := _wave_speed()
 	var dmg := _wave_damage()
 	if kind == Enemy.Kind.BOSS:
-		hp *= GameConfig.BOSS_HEALTH_MULT
+		# Boss 血量 = max(固定倍率血量, 玩家 DPS × 目标秒数)，并封顶。
+		# 只按固定倍率算，成型 build 会几秒融化它；只按 DPS 算，低输出局又会打不死。
+		# 所以两者取大再封顶，保证每局都在「打得动但有压力」的区间。
+		var base_boss := hp * GameConfig.BOSS_HEALTH_MULT
+		var scaled := _player_dps() * GameConfig.BOSS_FIGHT_SECONDS
+		hp = minf(maxf(base_boss, scaled), base_boss * GameConfig.BOSS_HEALTH_CAP_MULT)
 		sp *= GameConfig.BOSS_SPEED_MULT
 		dmg *= GameConfig.BOSS_DAMAGE_MULT
 	else:

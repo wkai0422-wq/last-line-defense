@@ -56,6 +56,16 @@ const BOSS_HEALTH_MULT := 60.0
 const BOSS_SPEED_MULT := 0.22
 const BOSS_DAMAGE_MULT := 3.0
 const BOSS_SIZE_MULT := 2.5
+## Boss 战的目标时长（秒）：Boss 血量按玩家当前 DPS × 这个秒数反推。
+## 固定血量倍率在成型 build 面前会让 Boss 几秒融化，所以要跟着玩家成长走。
+const BOSS_FIGHT_SECONDS := 26.0
+## Boss 血量相对固定倍率血量的最大放大倍数（防止低输出局把 Boss 顶成打不死的墙）。
+const BOSS_HEALTH_CAP_MULT := 2.2
+## Boss 炮击：移动慢，靠周期性弹幕施加压力；血量越低间隔越短（狂暴）。
+const BOSS_SHOT_INTERVAL := 2.6
+const BOSS_SHOT_INTERVAL_MIN := 1.1
+const BOSS_SHOT_SPEED := 340.0
+const BOSS_SHOT_DAMAGE_MULT := 0.55
 
 # --- 金币 ---
 const GOLD_NORMAL := 2

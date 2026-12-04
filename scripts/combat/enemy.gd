@@ -65,6 +65,9 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 		Kind.BOSS:
 			body_radius = 26.0 * GameConfig.BOSS_SIZE_MULT
 			gold_reward = GameConfig.GOLD_BOSS
+			# Boss 移动极慢，如果只会往下走就只是个大靶子。
+			# 给它周期性炮击，让「打得久」的同时也有真实压力。
+			_shot_timer = GameConfig.BOSS_SHOT_INTERVAL
 		Kind.FAST:
 			body_radius = 26.0 * def.size_mult * 0.9
 			gold_reward = GameConfig.GOLD_NORMAL
@@ -273,6 +276,14 @@ func _process(delta: float) -> void:
 	position.y += current_speed() * delta
 	position.x = clampf(position.x + drift * delta, GameConfig.ARENA_LEFT, GameConfig.ARENA_RIGHT)
 
+	# Boss 在推进途中周期性向玩家炮击，血越少间隔越短。
+	if kind == Kind.BOSS:
+		_shot_timer -= delta
+		if _shot_timer <= 0.0:
+			var rage := clampf(1.0 - health_ratio(), 0.0, 1.0)
+			_shot_timer = lerpf(GameConfig.BOSS_SHOT_INTERVAL, GameConfig.BOSS_SHOT_INTERVAL_MIN, rage)
+			_fire_at_player()
+
 	if _hit_flash > 0.0:
 		_hit_flash -= delta
 		queue_redraw()
@@ -321,7 +332,10 @@ func _fire_at_player() -> void:
 	var def := kind_def()
 	var bullet := ENEMY_BULLET_SCENE.instantiate() as EnemyBullet
 	bullet.position = position + Vector2(0, body_radius * 0.9)
-	bullet.setup(player.position - bullet.position, def.shot_speed, touch_damage * def.shot_damage_mult)
+	# Boss 的 shot_* 字段来自原型定义（可能为 0），用专属参数兜底。
+	var shot_speed := def.shot_speed if def.shot_speed > 0.0 else GameConfig.BOSS_SHOT_SPEED
+	var shot_mult := def.shot_damage_mult if def.shot_damage_mult > 0.0 else GameConfig.BOSS_SHOT_DAMAGE_MULT
+	bullet.setup(player.position - bullet.position, shot_speed, touch_damage * shot_mult)
 	get_parent().add_child(bullet)
 
 
