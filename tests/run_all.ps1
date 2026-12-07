@@ -40,6 +40,7 @@ Run-Scene "res://tests/meta_test.tscn" "局外成长与存档（记忆点/永久
 Run-Scene "res://tests/element_test.tscn" "元素/射程/散射/反弹"
 Run-Scene "res://tests/build_test.tscn" "角色/羁绊/道具数据层"
 Run-Scene "res://tests/relic_drop_test.tscn" "局内道具掉落与拾取"
+Run-Scene "res://tests/summon_aura_test.tscn" "召唤物与光环实体"
 # 整局自动验收：跑完一整局（约 5 分钟游戏内时间），按硬性规则判定成长系统是否真的运转。
 $env:AUTOPLAY = "1"
 Run-Scene "res://tests/e2e_test.tscn" "整局自动验收（AUTOPLAY 全流程）"

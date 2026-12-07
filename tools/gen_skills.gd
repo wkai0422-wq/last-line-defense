@@ -223,7 +223,7 @@ const SKILLS: Array[Dictionary] = [
 	{
 		"file": "aura_flame.tres", "id": &"aura_flame", "name": "烈焰领域",
 		"desc": "脚下燃烧的火圈。",
-		"category": 6, "rarity": 0, "max_level": 6, "passive": true, "cooldown": 0.0,
+		"category": 6, "rarity": 0, "max_level": 6, "passive": false, "cooldown": 0.0,
 		"tags": ["fire", "aura"],
 		"aura_radius_per_level": 18.0, "aura_damage_per_level": 6.0,
 		"negative": "",
@@ -231,7 +231,7 @@ const SKILLS: Array[Dictionary] = [
 	{
 		"file": "aura_frost.tres", "id": &"aura_frost", "name": "霜寒领域",
 		"desc": "寒气凝滞敌人。",
-		"category": 6, "rarity": 0, "max_level": 6, "passive": true, "cooldown": 0.0,
+		"category": 6, "rarity": 0, "max_level": 6, "passive": false, "cooldown": 0.0,
 		"tags": ["ice", "aura"],
 		"aura_radius_per_level": 16.0, "aura_damage_per_level": 3.0,
 		"negative": "",
@@ -239,7 +239,7 @@ const SKILLS: Array[Dictionary] = [
 	{
 		"file": "aura_war_drum.tres", "id": &"aura_war_drum", "name": "战鼓",
 		"desc": "鼓声催人，越战越勇。",
-		"category": 6, "rarity": 1, "max_level": 5, "passive": true, "cooldown": 0.0,
+		"category": 6, "rarity": 1, "max_level": 5, "passive": false, "cooldown": 0.0,
 		"tags": ["berserk", "aura"],
 		"aura_radius_per_level": 12.0, "aura_damage_per_level": 0.0,
 		"negative": "",
@@ -247,7 +247,7 @@ const SKILLS: Array[Dictionary] = [
 	{
 		"file": "aura_sanctuary.tres", "id": &"aura_sanctuary", "name": "圣域",
 		"desc": "脚下的净土。",
-		"category": 6, "rarity": 2, "max_level": 3, "passive": true, "cooldown": 0.0,
+		"category": 6, "rarity": 2, "max_level": 3, "passive": false, "cooldown": 0.0,
 		"tags": ["holy", "aura", "guard"],
 		"aura_radius_per_level": 20.0, "aura_damage_per_level": 0.0,
 		"negative": "",

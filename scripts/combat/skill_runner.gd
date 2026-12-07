@@ -38,6 +38,12 @@ func _ready() -> void:
 ## 重置：清空所有冷却与已挂载实体（新一局开始时调用）。
 func reset() -> void:
 	_cooldowns.clear()
+	# 召唤物记录在 _summon_counts 里而不是 _bodies，必须单独清理，
+	# 否则新一局开始时会残留上一局的召唤物（它们不会随场景重载消失）。
+	for id in _summon_counts.keys():
+		for s in _summon_counts[id]:
+			if is_instance_valid(s):
+				s.queue_free()
 	_summon_counts.clear()
 	for id in _bodies.keys():
 		var node: Node = _bodies[id]
