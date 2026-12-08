@@ -31,6 +31,22 @@ func setup(text: String, color: Color, world_position: Vector2, is_crit: bool = 
 func _ready() -> void:
 	label.reset_size()
 	label.position = Vector2(-label.size.x * 0.5, -label.size.y * 0.5)
+	_clamp_to_screen()
+
+
+## 把文字整体拉回可视区内。
+## 敌人贴在屏幕左右边缘时，居中的浮动文字会有一半溢出屏外（实测右上角「破甲箭」
+## 只露出一半）。这里按文字实际宽度做一次水平夹取，保证整段文字始终可见。
+func _clamp_to_screen() -> void:
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0:
+		return
+	var half_w := label.size.x * 0.5
+	var margin := 8.0
+	# 屏幕太窄放不下整段文字时，退化为居中，不做无效夹取
+	if label.size.x >= vp.x - margin * 2.0:
+		return
+	position.x = clampf(position.x, half_w + margin, vp.x - half_w - margin)
 
 
 func _process(delta: float) -> void:

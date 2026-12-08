@@ -21,10 +21,17 @@ var wave_index: int = 1
 var spawn_interval: float = GameConfig.SPAWN_INTERVAL_START
 var wave_time_left: float = GameConfig.WAVE_INTERVAL
 var wave_active: bool = false
+## 引导参数只作用于该局的第 1 波；由 Main 在开局时写入。
+var guided: bool = false
+## 首选后编排一次「对齐杂兵组 + 横向分开杂兵组」，三种选法共享同一组敌人。
+var demo_groups_pending: bool = false
 
 var _wave_elapsed: float = 0.0
 var _spawn_timer: float = 0.6
 var _special_spawned: bool = false
+var _guided_spawned: int = 0
+## 引导波已结算的击杀数；暂停期间不推进，保证击杀数与战斗秒数对齐。
+var _guided_kills: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -66,10 +73,59 @@ func _tick_spawn(delta: float) -> void:
 	if wave_time_left <= GameConfig.WAVE_STOP_SPAWN_AT:
 		return
 
+	# 引导局第 1 波：固定节奏、只用普通杂兵，让第 N 次击杀落在指定窗口内。
+	if guided and wave_index == 1:
+		_tick_guided_spawn(delta)
+		return
+
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		_spawn_timer = spawn_interval * _rng.randf_range(0.8, 1.2)
 		spawn_one()
+
+
+## 引导局第 1 波的刷怪：按固定间隔在铁壁射程内出普通杂兵，击杀数随时间线性增长。
+func _tick_guided_spawn(delta: float) -> void:
+	_spawn_timer -= delta
+	if _spawn_timer > 0.0:
+		return
+	_spawn_timer = GameConfig.GUIDED_SPAWN_INTERVAL
+	_guided_spawned += 1
+	spawn_guided_grunt(_guided_x())
+
+
+## 引导杂兵的落位 x：在铁壁射程覆盖的横向范围内轮转，形成稳定节奏。
+func _guided_x() -> float:
+	var span := GameConfig.ARENA_RIGHT - GameConfig.ARENA_LEFT - 120.0
+	var step := span / 4.0
+	return GameConfig.ARENA_LEFT + 60.0 + step * float(_guided_spawned % 5)
+
+
+## 在指定位置刷一只引导杂兵（普通杂兵，无护甲）。
+func spawn_guided_grunt(x: float, y: float = GameConfig.GUIDED_SPAWN_Y, frozen: bool = false) -> Enemy:
+	var enemy := ENEMY_SCENE.instantiate() as Enemy
+	enemy.position = Vector2(clampf(x, GameConfig.ARENA_LEFT + 40.0, GameConfig.ARENA_RIGHT - 40.0), y)
+	enemy.setup(_wave_health(), _wave_speed(), _wave_damage(), GameConfig.ENEMY_XP_REWARD,
+		wave_index, Enemy.Kind.NORMAL, EnemyKindDef.Archetype.GRUNT)
+	enemy.freeze_movement = frozen
+	add_child(enemy)
+	enemy.add_to_group("enemies")
+	return enemy
+
+
+## 首选后编排两组敌群：一组竖直对齐（贯穿可见），一组横向分开（并射可见）。
+## 三种选法共享同一组敌人，所以只在首次确认选卡时调用一次。
+## 敌群原地待命，常规引导节奏在演示窗口内让位，避免额外杂兵干扰战果辨认。
+func spawn_demo_groups() -> void:
+	demo_groups_pending = false
+	_spawn_timer = GameConfig.GUIDED_DEMO_SECONDS
+	var center_x := GameConfig.VIEW_SIZE.x * 0.5
+	for i in 3:
+		spawn_guided_grunt(center_x, GameConfig.GUIDED_SPAWN_Y - float(i) * 62.0, true)
+	var left_x := GameConfig.ARENA_LEFT + 90.0
+	var right_x := GameConfig.ARENA_RIGHT - 90.0
+	for i in 3:
+		spawn_guided_grunt(left_x if i % 2 == 0 else right_x, GameConfig.GUIDED_SPAWN_Y - float(i) * 40.0, true)
 
 
 ## 开始当前波次（由主控在开局 / 商店关闭后调用）。
@@ -79,6 +135,7 @@ func begin_wave() -> void:
 	wave_active = true
 	_spawn_timer = 0.6
 	_special_spawned = false
+	demo_groups_pending = false
 	wave_changed.emit(wave_index)
 	GameEvents.wave_started.emit(wave_index)
 
@@ -111,6 +168,9 @@ func reset() -> void:
 	wave_active = false
 	_spawn_timer = 0.6
 	_special_spawned = false
+	_guided_spawned = 0
+	_guided_kills = 0
+	demo_groups_pending = false
 	wave_changed.emit(wave_index)
 
 

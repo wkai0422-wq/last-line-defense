@@ -5,6 +5,8 @@ extends CanvasLayer
 ## TODO: 等数据层落地后把 CharacterData 相关的弱类型访问收紧为强类型。
 
 signal character_chosen(character_id: StringName)
+## 结算页「换角色」打开时才有取消出口：取消要回到战报，而不是直接开打。
+signal cancelled
 
 
 ## Object.get 只支持单参，字典式的默认值需在此兜底。
@@ -22,6 +24,8 @@ var _cards_box: VBoxContainer
 var _start_button: Button
 var _characters: Array = []
 var _selected_id: StringName = &""
+## 是否显示「取消」：结算页换角色时为 true，主菜单进角色选择时为 false。
+var allow_cancel: bool = false
 
 
 func _ready() -> void:
@@ -113,6 +117,14 @@ func _build_ui() -> void:
 	_start_button.disabled = true
 	_start_button.pressed.connect(_on_start_pressed)
 	column.add_child(_start_button)
+
+	if allow_cancel:
+		var cancel := Button.new()
+		cancel.text = "取消"
+		cancel.custom_minimum_size = Vector2(0, 82)
+		cancel.add_theme_font_size_override("font_size", 28)
+		cancel.pressed.connect(_on_cancel_pressed)
+		column.add_child(cancel)
 
 
 func _make_character_card(character) -> Button:
@@ -254,3 +266,9 @@ func _on_start_pressed() -> void:
 		return
 	close()
 	character_chosen.emit(_selected_id)
+
+
+## 结算页换角色时的退出口：不发 character_chosen，战报原样恢复。
+func _on_cancel_pressed() -> void:
+	close()
+	cancelled.emit()

@@ -120,6 +120,26 @@ var temp_damage_buff: float = 0.0
 ## upgrade_id -> 已叠加层数
 var taken_upgrades: Dictionary[StringName, int] = {}
 
+## 本局受击记录（B2 结算归因）：每次有效受击一条，字段为
+## {wave, archetype, source, amount, traceable}。amount 为实际扣血，回血不冲减。
+var damage_log: Array[Dictionary] = []
+
+## ---- 首局引导（只作用于引导局的第 1 波）----
+## 本局是否为引导局。
+var guided: bool = false
+## 引导首次三选一是否已展示。
+var guided_first_pick_shown: bool = false
+## 引导首次三选一是否已确认。
+var guided_first_pick_done: bool = false
+## 引导首次三选一选中的升级 id；首店据此给「延续打法」商品。
+var guided_first_pick_id: StringName = &""
+## 等待战场验证的强化 id；空表示当前没有待验证的战果。
+var guided_demo_id: StringName = &""
+## 战果验证的截止战斗秒（恢复战斗后 GUIDED_DEMO_SECONDS 内必须出现可见变化）。
+var guided_demo_deadline: float = 0.0
+## 战果提示是否已经出现过（只提示一次，避免连续浮字遮住战场）。
+var guided_demo_shown: bool = false
+
 
 func start_run() -> void:
 	level = 1
@@ -156,10 +176,31 @@ func start_run() -> void:
 	equip_slots = [null, null, null, null]
 	_reset_equip_bonus()
 	taken_upgrades.clear()
+	damage_log.clear()
+	guided_first_pick_shown = false
+	guided_first_pick_done = false
+	guided_first_pick_id = &""
+	guided_demo_id = &""
+	guided_demo_deadline = 0.0
+	guided_demo_shown = false
 	_reset_talent_and_bond()
 	xp_changed.emit(xp, xp_required, level)
 	stat_changed.emit()
 	gold_changed.emit(gold)
+
+
+## 记录一次有效受击：wave / archetype / source 供结算归因，amount 为实际扣血。
+## traceable=false 表示来源不可追溯（结算页据此退回到「守过该波」目标）。
+func record_damage(wave: int, archetype: int, source: int, amount: float, traceable: bool) -> void:
+	if amount <= 0.0:
+		return
+	damage_log.append({
+		"wave": wave,
+		"archetype": archetype,
+		"source": source,
+		"amount": amount,
+		"traceable": traceable,
+	})
 
 
 func end_run() -> void:
@@ -465,3 +506,48 @@ func apply_meta_bonuses(save: Node) -> void:
 ## 拾取金币的唯一结算入口：局外倍率 × 局内倍率。
 func gold_gain(amount: int) -> int:
 	return maxi(0, int(round(float(amount) * gold_mult * total_gold_mult())))
+
+
+# ---------------------------------------------------------------- 结算归因（B2）
+
+## 最后一波的总实际扣血与按来源拆分的扣血。
+## 返回 {wave, total, by_archetype: {archetype: amount}, hits, traceable}。
+func damage_summary() -> Dictionary:
+	var by_archetype := {}
+	var total := 0.0
+	var hits := 0
+	var traceable := true
+	var last_wave := 0
+	for entry in damage_log:
+		last_wave = maxi(last_wave, int(entry["wave"]))
+	for entry in damage_log:
+		if int(entry["wave"]) != last_wave:
+			continue
+		var amount := float(entry["amount"])
+		total += amount
+		hits += 1
+		if not bool(entry["traceable"]):
+			traceable = false
+			continue
+		var key := int(entry["archetype"])
+		by_archetype[key] = float(by_archetype.get(key, 0.0)) + amount
+	return {
+		"wave": last_wave,
+		"total": total,
+		"by_archetype": by_archetype,
+		"hits": hits,
+		"traceable": traceable,
+	}
+
+
+## 装甲敌人（重甲兵）在最后一波的伤害占比；样本不足或来源缺失时返回 -1。
+func armor_damage_share() -> float:
+	var summary := damage_summary()
+	var total := float(summary["total"])
+	if not bool(summary["traceable"]) or int(summary["hits"]) < GameConfig.ARMOR_HINT_MIN_HITS:
+		return -1.0
+	if total <= 0.0:
+		return -1.0
+	var by_archetype: Dictionary = summary["by_archetype"]
+	var armor := float(by_archetype.get(EnemyKindDef.Archetype.BRUTE, 0.0))
+	return armor / total

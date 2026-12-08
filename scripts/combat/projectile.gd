@@ -72,6 +72,9 @@ func _check_hits() -> void:
 		enemy.take_damage(final_damage, RunState.total_armor_pen())
 		_apply_on_hit(enemy)
 		Sfx.play(&"hit")
+		# 贯穿战果：同一发子弹的有效命中数达到 2 时通知一次（A4）。
+		if _hit_ids.size() >= 2:
+			GameEvents.projectile_pierced.emit(_hit_ids.size(), enemy.position)
 		if mult > 1.0:
 			# 克制命中给一次元素色闪光，让玩家能感知到克制生效。
 			ScreenFx.flash_color(Element.color_of(element_type))

@@ -53,7 +53,7 @@ static func _build(archetype_id: int) -> EnemyKindDef:
 			d.speed_mult = 1.7
 			d.damage_mult = 0.8
 			d.size_mult = 0.85
-			d.body_color = Color(0.25, 0.85, 0.95)
+			d.body_color = Color(1.0, 0.541, 0.361)
 		Archetype.BRUTE:
 			d.id = &"brute"
 			d.label = "重甲兵"
@@ -70,7 +70,7 @@ static func _build(archetype_id: int) -> EnemyKindDef:
 			d.speed_mult = 0.9
 			d.damage_mult = 0.7
 			d.size_mult = 1.0
-			d.body_color = Color(0.72, 0.42, 0.95)
+			d.body_color = Color(0.780, 0.482, 1.0)
 			d.hover_ratio = 0.34
 			d.shot_interval = 2.2
 			d.shot_speed = 300.0
@@ -82,7 +82,7 @@ static func _build(archetype_id: int) -> EnemyKindDef:
 			d.speed_mult = 0.9
 			d.damage_mult = 1.0
 			d.size_mult = 1.05
-			d.body_color = Color(0.35, 0.82, 0.42)
+			d.body_color = Color(0.310, 0.769, 0.416)
 			d.split_count = 2
 			d.split_health_ratio = 0.4
 		_:

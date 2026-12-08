@@ -6,6 +6,7 @@ var _health_bar: ProgressBar
 var _xp_bar: ProgressBar
 var _level_label: Label
 var _wave_label: Label
+var _countdown_label: Label
 var _kill_label: Label
 var _gold_label: Label
 var _time_label: Label
@@ -26,11 +27,16 @@ var _bond_button: Button
 var _bond_panel: BondPanel
 var _bond_ui_ready: bool = false
 var _bond_refresh_timer: float = 0.0
+# 首局引导：角色上方的「自动开火，守住防线」提示
+var _autofire_hint: Label
+var _autofire_hint_alpha: float = 0.0
+var _autofire_hint_done: bool = false
 
 
 func _ready() -> void:
 	layer = 10
 	var root := Control.new()
+	root.name = "Root"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -106,8 +112,13 @@ func _ready() -> void:
 	_level_label.text = "Lv.1"
 	info_row.add_child(_level_label)
 	_wave_label = Label.new()
-	_wave_label.text = "第 1 波"
+	_wave_label.text = "第 1／10 波"
 	info_row.add_child(_wave_label)
+	_countdown_label = Label.new()
+	_countdown_label.text = "剩余 30s"
+	_countdown_label.add_theme_font_size_override("font_size", 20)
+	_countdown_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+	info_row.add_child(_countdown_label)
 	_kill_label = Label.new()
 	_kill_label.text = "击杀 0"
 	info_row.add_child(_kill_label)
@@ -219,6 +230,7 @@ func _ready() -> void:
 	GameEvents.enemy_died.connect(_on_enemy_died)
 
 	_setup_world_extras()
+	_setup_autofire_hint()
 	_on_health_changed(GameConfig.PLAYER_MAX_HEALTH, GameConfig.PLAYER_MAX_HEALTH)
 	_on_xp_changed(0, GameConfig.XP_BASE_TO_LEVEL, 1)
 	_on_gold_changed(RunState.gold)
@@ -264,6 +276,50 @@ func _setup_world_extras() -> void:
 		add_child(banner)
 
 
+## 角色上方的首次开火提示：位置跟随玩家锚点，只在引导局第一波出现。
+func _setup_autofire_hint() -> void:
+	var root := get_node_or_null("Root") as Control
+	if root == null:
+		root = get_child(0) as Control
+	if root == null:
+		return
+	_autofire_hint = Label.new()
+	_autofire_hint.name = "AutofireHint"
+	_autofire_hint.text = "自动开火，守住防线"
+	_autofire_hint.add_theme_font_size_override("font_size", 26)
+	_autofire_hint.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_autofire_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_autofire_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_autofire_hint.size = Vector2(GameConfig.VIEW_SIZE.x, 34.0)
+	_autofire_hint.position = Vector2(0.0, GameConfig.PLAYER_ANCHOR_Y - 132.0)
+	_autofire_hint.modulate.a = 0.0
+	_autofire_hint.visible = false
+	root.add_child(_autofire_hint)
+
+
+## 首次开火满 3 秒后淡出；未开火前保持可见，让玩家先看到这句话。
+func _update_autofire_hint(delta: float) -> void:
+	if _autofire_hint == null or _autofire_hint_done:
+		return
+	if not RunState.guided:
+		_autofire_hint.visible = false
+		_autofire_hint_done = true
+		return
+	if not _autofire_hint.visible:
+		_autofire_hint.visible = true
+		_autofire_hint_alpha = 1.0
+		_autofire_hint.modulate.a = 1.0
+	var player := get_tree().get_first_node_in_group("player") as Player
+	var elapsed := 0.0 if player == null else player.time_since_first_fire
+	if elapsed < GameConfig.GUIDED_AUTOFIRE_HINT_SECONDS:
+		return
+	_autofire_hint_alpha = maxf(0.0, _autofire_hint_alpha - delta * 1.6)
+	_autofire_hint.modulate.a = _autofire_hint_alpha
+	if _autofire_hint_alpha <= 0.0:
+		_autofire_hint.visible = false
+		_autofire_hint_done = true
+
+
 func _process(delta: float) -> void:
 	_time_label.text = _fmt_time(RunState.survival_time)
 	_kill_label.text = "击杀 %d" % RunState.kills
@@ -272,7 +328,20 @@ func _process(delta: float) -> void:
 		_notice.modulate.a = clampf(_notice_timer, 0.0, 1.0)
 	_update_wave_bar()
 	_update_boss_bar()
+	_update_countdown()
+	_update_autofire_hint(delta)
 	_bottom_label.text = "DPS %d    击杀 %d" % [int(round(_estimate_dps())), RunState.kills]
+
+
+## 波次倒计时：直接读刷怪器的剩余时间，暂停时随波次一起冻结。
+func _update_countdown() -> void:
+	if _countdown_label == null:
+		return
+	if _spawner == null or not is_instance_valid(_spawner):
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as EnemySpawner
+	if _spawner == null:
+		return
+	_countdown_label.text = "剩余 %ds" % int(ceil(maxf(0.0, _spawner.wave_time_left)))
 
 
 func _update_wave_bar() -> void:
@@ -357,7 +426,7 @@ func _on_xp_changed(current: int, required: int, level: int) -> void:
 
 
 func _on_wave_started(index: int) -> void:
-	_wave_label.text = "第 %d 波" % index
+	_wave_label.text = "第 %d／%d 波" % [index, GameConfig.TOTAL_WAVES]
 
 
 func _on_enemy_died(pos: Vector2, xp: int) -> void:
@@ -428,8 +497,22 @@ func _character_display_name(id) -> String:
 	return String(id)
 
 
+## 当前波次；取不到刷怪器时按第 1 波处理。
+func _current_wave() -> int:
+	if _spawner == null or not is_instance_valid(_spawner):
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as EnemySpawner
+	if _spawner == null:
+		return 1
+	return _spawner.wave_index
+
+
 func _refresh_bonds() -> void:
 	if _bond_box == null:
+		return
+	# 首局引导第一波不弹羁绊说明：新玩家此时还没建立「羁绊」这个概念，
+	# 场上多一层解释只会盖住战场。引导结束（第 2 波起）恢复正常显示。
+	if RunState.guided and _current_wave() <= 1:
+		_bond_box.visible = false
 		return
 	var bonds := get_node_or_null("/root/Bonds")
 	var entries: Array = []

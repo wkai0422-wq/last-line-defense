@@ -1,6 +1,7 @@
 class_name GoldPickup
 extends Node2D
 ## 金币掉落物：短暂停留后向玩家漂移，进入拾取半径后加速。
+## settle() 让仍在场的金币立刻入账（首波结束开店前结清，保证首店余额确定）。
 
 var value: int = 1
 var _age: float = 0.0
@@ -42,6 +43,23 @@ func _collect() -> void:
 	RunState.add_gold(RunState.gold_gain(value))
 	GameEvents.gold_collected.emit(value, global_position)
 	queue_free()
+
+
+## 立刻入账并消失，不等磁吸（首波结束开店前结清）。
+func settle() -> void:
+	_collect()
+
+
+## 结清场上全部金币，返回入账总额。
+static func settle_all(tree: SceneTree) -> int:
+	var total := 0
+	for node in tree.get_nodes_in_group("gold_pickups"):
+		var drop := node as GoldPickup
+		if drop == null or not drop.is_inside_tree():
+			continue
+		total += drop.value
+		drop.settle()
+	return total
 
 
 func _draw() -> void:

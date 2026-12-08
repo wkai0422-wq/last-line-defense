@@ -38,6 +38,20 @@ func _test_float_text() -> void:
 		fx._process(0.1)
 	_check(fx.is_queued_for_deletion(), "淡出结束后自毁")
 	await get_tree().process_frame
+	_test_float_text_clamp()
+
+
+## 敌人贴在屏幕右边缘时，居中的浮动文字会溢出屏外（实拍见过「破甲箭」只露半截）。
+## 断言整段文字的水平范围都落在视口内。
+func _test_float_text_clamp() -> void:
+	var vp := Vector2(720, 1280)
+	var edge := FloatText.spawn(self, "破甲箭", Color.WHITE, Vector2(vp.x - 4.0, 400))
+	var half_w: float = edge.label.size.x * 0.5
+	var right: float = edge.position.x + half_w
+	_check(right <= vp.x, "贴右边缘的浮动文字不溢出（右边界 %.0f ≤ %.0f）" % [right, vp.x])
+	var left := FloatText.spawn(self, "破甲箭", Color.WHITE, Vector2(2.0, 400))
+	var left_edge: float = left.position.x - half_w
+	_check(left_edge >= 0.0, "贴左边缘的浮动文字不溢出（左边界 %.0f ≥ 0）" % left_edge)
 
 
 func _test_float_text_crit() -> void:

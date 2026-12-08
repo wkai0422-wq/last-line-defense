@@ -14,6 +14,12 @@ var _recoil: float = 0.0
 ## 呼吸光晕的相位，驱动玩家常驻光环的缩放。
 var _pulse: float = 0.0
 var _aim_angle: float = -PI * 0.5
+## 上一次开火的时刻（战斗秒），用于算连发间隔给战果提示（A4）。
+var _last_fire_time: float = -1.0
+## 累计开火次数：HUD 用它判断「自动开火」提示何时淡出（A2）。
+var fire_count: int = 0
+## 距本局第一次开火的战斗秒数。
+var time_since_first_fire: float = 0.0
 
 const PROJECTILE_SCENE := preload("res://scenes/combat/projectile.tscn")
 
@@ -35,6 +41,9 @@ func reset() -> void:
 	_invuln = 0.0
 	_recoil = 0.0
 	_aim_angle = -PI * 0.5
+	_last_fire_time = -1.0
+	fire_count = 0
+	time_since_first_fire = 0.0
 	position = Vector2(GameConfig.VIEW_SIZE.x * 0.5, GameConfig.PLAYER_ANCHOR_Y)
 	show()
 	GameEvents.player_health_changed.emit(health, max_health)
@@ -52,7 +61,10 @@ func _refresh_max_health() -> void:
 		GameEvents.player_health_changed.emit(health, max_health)
 
 
-func take_damage(amount: float) -> void:
+## 受到伤害。wave / archetype / source 记录来源供结算归因（B2）；
+## traceable=false 表示来源不可追溯（例如测试直接调用），结算页会退回到「守过该波」目标。
+func take_damage(amount: float, wave: int = -1, archetype: int = -1,
+		source: int = GameEvents.HitSource.UNKNOWN, traceable: bool = false) -> void:
 	if health <= 0.0:
 		return
 	# 受击无敌帧：避免多只怪同帧叠加导致秒杀（原 0.15s 只用于闪烁，未真正生效）
@@ -64,6 +76,8 @@ func take_damage(amount: float) -> void:
 	health = maxf(0.0, health - reduced)
 	_invuln = GameConfig.PLAYER_HIT_INVULN
 	GameEvents.player_hit.emit(reduced)
+	GameEvents.player_damaged.emit(reduced, wave, archetype, source)
+	RunState.record_damage(maxi(wave, 0), archetype, source, reduced, traceable)
 	GameEvents.player_health_changed.emit(health, max_health)
 	Sfx.play(&"hurt")
 	ScreenFx.shake(GameConfig.SHAKE_HURT)
@@ -95,6 +109,10 @@ func _process(delta: float) -> void:
 		if _fire_timer <= 0.0:
 			_fire_timer = GameConfig.BASE_FIRE_INTERVAL / maxf(RunState.total_fire_rate_mult(), 0.05)
 			_fire_at(target)
+	# 首次开火后的计时只在开过火之后走，HUD 用它决定「自动开火」提示何时淡出；
+	# 与有没有目标无关，否则一路都有敌人时提示永远不消失。
+	if fire_count > 0:
+		time_since_first_fire += delta
 	queue_redraw()
 
 
@@ -138,6 +156,14 @@ func _fire_at(target: Enemy) -> void:
 		get_parent().add_child(bullet)
 	_recoil = 1.0
 	Sfx.play(&"fire")
+	# 战果事件：本次弹数与连发间隔由实际开火数据给出（A4）。
+	var now := RunState.survival_time
+	var interval := now - _last_fire_time if _last_fire_time >= 0.0 else -1.0
+	_last_fire_time = now
+	if fire_count == 0:
+		time_since_first_fire = 0.0
+	fire_count += 1
+	GameEvents.weapon_fired.emit(count, interval)
 
 
 func _draw() -> void:

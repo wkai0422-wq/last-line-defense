@@ -7,6 +7,9 @@ extends Node
 signal points_changed(points: int)
 signal data_changed
 signal run_recorded(points_earned: int)
+## 单局结算明细：earned 为本局记忆点，previous_best 为更新前的历史最高波次，
+## new_record 为严格大于旧纪录才为 true，saved 为落盘是否成功。
+signal run_settled(points_earned: int, previous_best: int, wave: int, won: bool, new_record: bool, saved: bool)
 
 const SAVE_VERSION := 1
 const DEFAULT_SAVE_PATH := "user://save.json"
@@ -25,6 +28,14 @@ var points: int = 0
 ## upgrade_id -> 等级
 var upgrades: Dictionary = {}
 var unlocked: Array[String] = []
+## 是否进入过第 2 波：首局引导的完成标记（A1/A6）。
+var reached_wave2: bool = false
+## 存档里是否存在 reached_wave2 字段；老存档缺字段时用它区分「新玩家」与「老玩家」。
+var has_reached_wave2_field: bool = false
+## 最近一次落盘是否成功；失败时结算页提示「进度尚未保存」。
+var last_save_ok: bool = true
+## 最近一次结算的明细快照，供结算页读取（同一份数据只在这里生成一次）。
+var last_settlement: Dictionary = {}
 
 var _run_max_wave: int = 0
 
@@ -67,14 +78,17 @@ func _parse_json(text: String) -> Variant:
 	return json.data
 
 
-func save_data() -> void:
+func save_data() -> bool:
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
+		last_save_ok = false
 		push_warning("存档写入失败：%s（错误码 %d）" % [save_path, FileAccess.get_open_error()])
-		return
+		return false
 	file.store_string(JSON.stringify(_to_dict(), "\t"))
 	file.close()
+	last_save_ok = true
 	data_changed.emit()
+	return true
 
 
 func _to_dict() -> Dictionary:
@@ -90,6 +104,7 @@ func _to_dict() -> Dictionary:
 		"points": points,
 		"upgrades": raw_upgrades,
 		"unlocked": unlocked.duplicate(),
+		"reached_wave2": reached_wave2,
 	}
 
 
@@ -101,6 +116,8 @@ func _reset_to_defaults() -> void:
 	points = 0
 	upgrades = {}
 	unlocked = []
+	reached_wave2 = false
+	has_reached_wave2_field = false
 
 
 func _apply_dict(data: Dictionary) -> void:
@@ -109,6 +126,8 @@ func _apply_dict(data: Dictionary) -> void:
 	clears = maxi(0, _as_int(data.get("clears"), 0))
 	total_play_time = maxf(0.0, _as_float(data.get("total_play_time"), 0.0))
 	points = maxi(0, _as_int(data.get("points"), 0))
+	has_reached_wave2_field = data.has("reached_wave2")
+	reached_wave2 = has_reached_wave2_field and bool(data.get("reached_wave2"))
 
 	var raw_upgrades: Variant = data.get("upgrades", {})
 	if typeof(raw_upgrades) == TYPE_DICTIONARY:
@@ -177,8 +196,11 @@ func spend_points(amount: int) -> bool:
 
 
 ## 单局结算：累加战绩并按公式发放记忆点，返回本局获得的点数。
+## previous_best 在更新 best_wave 之前取值，只有严格大于旧纪录才算新纪录。
 func record_run(kills: int, wave: int, won: bool, time: float) -> int:
 	var earned := points_for_run(kills, wave, won)
+	var previous_best := best_wave
+	var new_record := maxi(0, wave) > previous_best
 	total_kills = maxi(0, total_kills + maxi(0, kills))
 	best_wave = maxi(best_wave, maxi(0, wave))
 	if won:
@@ -186,9 +208,19 @@ func record_run(kills: int, wave: int, won: bool, time: float) -> int:
 	total_play_time = maxf(0.0, total_play_time + maxf(0.0, time))
 	points += earned
 	_unlock_milestones(wave, won)
-	save_data()
+	var saved := save_data()
+	last_settlement = {
+		"earned": earned,
+		"previous_best": previous_best,
+		"wave": maxi(0, wave),
+		"won": won,
+		"new_record": new_record,
+		"saved": saved,
+		"balance": points,
+	}
 	points_changed.emit(points)
 	run_recorded.emit(earned)
+	run_settled.emit(earned, previous_best, maxi(0, wave), won, new_record, saved)
 	return earned
 
 
@@ -197,6 +229,35 @@ static func points_for_run(kills: int, wave: int, won: bool) -> int:
 	var kill_points := maxi(0, kills) / KILLS_PER_POINT
 	var win_bonus := WIN_BONUS_POINTS if won else 0
 	return progress + kill_points + win_bonus
+
+
+# ---------------------------------------------------------------- 首局引导（A1/A6）
+
+## 是否走首局引导：全新存档（无 reached_wave2 字段）且没有任何历史游玩记录。
+## 老存档缺字段但有结算记录 / 历史最高波次 / 累计游玩时长任一项，按老玩家处理。
+func is_first_run_guided() -> bool:
+	if reached_wave2:
+		return false
+	if has_reached_wave2_field:
+		return true
+	return not has_play_history()
+
+
+## 是否有历史游玩记录：结算过的局数 / 最高波次 / 累计时长任一非零。
+func has_play_history() -> bool:
+	return total_kills > 0 or best_wave > 0 or clears > 0 or total_play_time > 0.0
+
+
+## 标记「已进入第 2 波」。写入失败时记录错误但本次会话内仍视为完成。
+func mark_reached_wave2() -> bool:
+	if reached_wave2 and has_reached_wave2_field:
+		return true
+	reached_wave2 = true
+	has_reached_wave2_field = true
+	var saved := save_data()
+	if not saved:
+		push_error("引导完成标记写入失败：%s" % save_path)
+	return saved
 
 
 # ---------------------------------------------------------------- 永久升级
@@ -256,6 +317,9 @@ func _on_run_started() -> void:
 
 func _on_wave_started(wave_index: int) -> void:
 	_run_max_wave = maxi(_run_max_wave, wave_index)
+	# 引导完成以 wave_started(2) 确认为准（A6）。
+	if wave_index >= 2 and not reached_wave2:
+		mark_reached_wave2()
 
 
 func _on_run_won(kills: int, survival_time: float, _level: int) -> void:

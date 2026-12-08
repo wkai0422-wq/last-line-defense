@@ -118,6 +118,38 @@ const ENEMY_XP_REWARD := 1
 ## 玩家受击无敌帧：防止多只怪同帧叠加造成秒杀
 const PLAYER_HIT_INVULN := 0.45
 
+# --- 首局引导（只作用于引导局的第 1 波） ---
+## 引导局默认角色：首次直接用铁壁开战，角色天赋留到玩家主动换角色时介绍。
+const FIRST_RUN_CHARACTER_ID := &"guardian"
+## 引导局首次升级的固定牌池（按显示顺序），数值读取对应资源而非硬编码。
+const GUIDED_UPGRADE_IDS: Array[StringName] = [&"pierce", &"multishot", &"fire_rate"]
+## 目标：第 N 次有效击杀触发首次三选一，且落在 10~18 秒的「空档不碰屏幕」窗口内。
+const GUIDED_FIRST_PICK_KILLS := 5
+const GUIDED_FIRST_PICK_WINDOW_MIN := 10.0
+const GUIDED_FIRST_PICK_WINDOW_MAX := 18.0
+## 引导局第 1 波的刷怪节奏：固定间隔、只用普通杂兵，保证击杀数随时间线性增长。
+const GUIDED_SPAWN_INTERVAL := 2.6
+## 引导局首批杂兵的落位：必须在铁壁实际射程内（900 × 0.85 ≈ 765 像素）形成稳定节奏。
+const GUIDED_SPAWN_Y := 320.0
+## 选卡后战果演示窗口：恢复战斗后这么多战斗秒内必须出现对应可见变化。
+const GUIDED_DEMO_SECONDS := 5.0
+## 「自动开火，守住防线」提示在开火后保留的秒数。
+const GUIDED_AUTOFIRE_HINT_SECONDS := 3.0
+## 首店：两件商品固定 6 金，同店限购一件。
+const GUIDED_SHOP_PRICE := 6
+const GUIDED_SHOP_BUY_LIMIT := 1
+## 首店商品映射：首选卡 id -> [延续打法的商品, 补足短板的商品]。
+## 资源缺失时回退到「输出 / 生存」两条选择。
+const GUIDED_SHOP_PAIRS := {
+	&"pierce": [&"pierce_mag", &"steady_trigger"],
+	&"multishot": [&"split_mag", &"steady_trigger"],
+	&"fire_rate": [&"steady_trigger", &"pierce_mag"],
+}
+const GUIDED_SHOP_FALLBACK_PAIR: Array[StringName] = [&"power_cell", &"plate_vest"]
+## 结算归因：至少这么多次可追溯受击、且装甲伤害占比过半才给「带破甲强化」的目标。
+const ARMOR_HINT_MIN_HITS := 3
+const ARMOR_HINT_MIN_SHARE := 0.5
+
 # --- 升级 ---
 const UPGRADE_CHOICES := 3
 const RARITY_WEIGHTS := {"common": 62.0, "rare": 28.0, "epic": 10.0}

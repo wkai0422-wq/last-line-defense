@@ -9,6 +9,9 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var display_name: String = ""
 @export var rarity: int = Rarity.COMMON
 @export var price: int = 10
+## 用途标签：用一句用途说明这件装备补什么（「群伤」「覆盖」「持续输出」「输出」「生存」）。
+## 留空时商店不显示标签行，随机装备不受影响。
+@export var purpose_tag: String = ""
 
 ## 词条（flat 或百分比叠加，直接加在 equip_* 层）。
 @export var bonus_damage_mult: float = 0.0

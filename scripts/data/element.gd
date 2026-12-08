@@ -35,17 +35,24 @@ const NAMES := {
 	Type.VOID: "虚空",
 }
 
+## 元素色按「3 个色温家族 + 亮度分层」组织（见 design/art-direction.md §2.4）。
+## 旧色板有 4 处三族撞色（绿/紫/黄各三个挤在一起，RUNNER 青蓝还和冰、玩家蓝同色），
+## 同屏分不清"这是谁的什么东西"，所以这里全部按家族重排：
+##   热家族：火(中) / 雷(高饱和高亮) / 圣(近白最高亮)
+##   冷家族：冰(浅青) / 虚空(亮紫) / 暗(暗紫，与虚空差两个亮度档)
+##   绿家族：毒(黄绿高饱和) / 自然(深绿低饱和)
+##   中性：物理(暖灰) / 无属性(冷白灰)
 const COLORS := {
-	Type.NONE: Color(0.85, 0.85, 0.9),
-	Type.FIRE: Color(1.0, 0.45, 0.25),
-	Type.ICE: Color(0.55, 0.85, 1.0),
-	Type.LIGHTNING: Color(1.0, 0.92, 0.35),
-	Type.PHYSICAL: Color(0.82, 0.78, 0.7),
-	Type.POISON: Color(0.6, 0.9, 0.4),
-	Type.HOLY: Color(1.0, 0.98, 0.8),
-	Type.DARK: Color(0.6, 0.35, 0.8),
-	Type.NATURE: Color(0.45, 0.85, 0.5),
-	Type.VOID: Color(0.7, 0.55, 0.95),
+	Type.NONE: Color(0.902, 0.910, 0.941),
+	Type.FIRE: Color(1.0, 0.416, 0.239),
+	Type.ICE: Color(0.498, 0.847, 1.0),
+	Type.LIGHTNING: Color(1.0, 0.882, 0.302),
+	Type.PHYSICAL: Color(0.784, 0.753, 0.682),
+	Type.POISON: Color(0.659, 0.878, 0.227),
+	Type.HOLY: Color(1.0, 0.965, 0.863),
+	Type.DARK: Color(0.478, 0.310, 0.659),
+	Type.NATURE: Color(0.184, 0.627, 0.353),
+	Type.VOID: Color(0.698, 0.302, 1.0),
 }
 
 

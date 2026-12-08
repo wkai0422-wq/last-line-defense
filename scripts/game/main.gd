@@ -16,6 +16,16 @@ extends Node2D
 var _pending_levelups: int = 0
 var _run_over: bool = false
 var _wave_pending_shop: bool = false
+## 本局是否走首局引导（只影响第 1 波与首店）。
+var _guided_active: bool = false
+## 首选前的连发间隔基线，用于判定「疾射」是否真的让间隔变短。
+var _last_fire_interval: float = -1.0
+var _demo_baseline_interval: float = -1.0
+## 结算页「换角色」选定的角色，覆盖引导局的默认铁壁。
+var _character_override: StringName = &""
+## 重开锁：双击「再来一局」只允许建立一局。
+var _restart_lock: bool = false
+var _character_select: CanvasLayer = null
 ## 调试：设 true 时商店/升级自动选择后关闭，用于无人值守跑完整局（环境变量 AUTOPLAY=1）
 var _autoplay: bool = OS.get_environment("AUTOPLAY") == "1"
 
@@ -27,18 +37,33 @@ func _ready() -> void:
 	_upgrade_panel.skill_chosen.connect(_on_skill_chosen)
 	_shop.shop_closed.connect(_on_shop_closed)
 	_game_over.restart_requested.connect(start_new_run)
+	_game_over.change_character_requested.connect(_on_change_character)
 	_game_over.menu_requested.connect(_on_menu_requested)
 	RunState.level_up.connect(_on_level_up)
 	ScreenFx.attach_target(_world)
 	GameEvents.wave_cleared.connect(_on_wave_cleared)
+	GameEvents.wave_started.connect(_on_wave_started)
 	GameEvents.boss_died.connect(_on_boss_died)
+	GameEvents.weapon_fired.connect(_on_weapon_fired)
+	GameEvents.projectile_pierced.connect(_on_projectile_pierced)
 	start_new_run()
 
 
 func start_new_run() -> void:
+	# 重开锁：一次输入只建立一局，双击 / 连点 / 键鼠组合都只生效一次。
+	if _restart_lock:
+		return
+	_restart_lock = true
+	call_deferred("_release_restart_lock")
 	_run_over = false
 	_wave_pending_shop = false
 	_pending_levelups = 0
+	_guided_active = _resolve_guided()
+	RunState.guided = _guided_active
+	_spawner.guided = _guided_active
+	_upgrade_panel.guided_first_pick = false
+	_last_fire_interval = -1.0
+	_demo_baseline_interval = -1.0
 	_clear_world()
 	# 羁绊与道具是局内状态，必须在新局开始前清空，
 	# 否则上一局收集的羁绊加成会通过 RunState 的 bond_* 层残留到下一局。
@@ -65,6 +90,95 @@ func start_new_run() -> void:
 	GameEvents.run_started.emit()
 	GameEvents.notice.emit("第 1 波来袭")
 	_spawner.begin_wave()
+
+
+## 判定本局是否走首局引导。
+## 结算页「换角色」选定的角色优先级最高：玩家已经主动选过角色，就不再套引导。
+func _resolve_guided() -> bool:
+	if _character_override != &"":
+		RunState.pending_character_id = _character_override
+		_character_override = &""
+		return false
+	var save := get_node_or_null("/root/Save")
+	if save == null or not save.has_method(&"is_first_run_guided"):
+		return false
+	if not bool(save.call(&"is_first_run_guided")):
+		return false
+	RunState.pending_character_id = GameConfig.FIRST_RUN_CHARACTER_ID
+	return true
+
+
+## 新局建立完成后解除重开锁：同一帧内的第二次输入已经被丢弃。
+func _release_restart_lock() -> void:
+	_restart_lock = false
+
+
+## 进入第 2 波即代表引导走完：该局后续回归常规刷怪与抽牌。
+func _on_wave_started(wave_index: int) -> void:
+	if wave_index < 2 or not _guided_active:
+		return
+	_guided_active = false
+	RunState.guided = false
+	_spawner.guided = false
+	_upgrade_panel.guided_first_pick = false
+
+
+## 战果观察窗：只在首选后的若干战斗秒内、且提示尚未出现过时有效。
+func _demo_window_open() -> bool:
+	if not _guided_active or RunState.guided_demo_id == &"":
+		return false
+	if RunState.guided_demo_shown:
+		return false
+	return RunState.survival_time <= RunState.guided_demo_deadline
+
+
+## 「并射」战果：同一次发射出去的弹数；「疾射」战果：连续两次发射的间隔变短。
+func _on_weapon_fired(bullet_count: int, interval: float) -> void:
+	if interval > 0.0:
+		_last_fire_interval = interval
+	if not _demo_window_open():
+		return
+	if RunState.guided_demo_id == &"multishot" and bullet_count >= 2:
+		RunState.guided_demo_shown = true
+		GameEvents.notice.emit("分裂弹：一轮 %d 发" % bullet_count)
+		return
+	if RunState.guided_demo_id == &"fire_rate" and _demo_baseline_interval > 0.0 and interval > 0.0:
+		if interval <= _demo_baseline_interval * 0.9:
+			RunState.guided_demo_shown = true
+			GameEvents.notice.emit("急速扳机：连发间隔 %.2fs → %.2fs" % [_demo_baseline_interval, interval])
+
+
+## 「贯穿」战果：同一发子弹在多个敌人身上生效。
+func _on_projectile_pierced(hit_count: int, _position: Vector2) -> void:
+	if not _demo_window_open():
+		return
+	if RunState.guided_demo_id != &"pierce" or hit_count < 2:
+		return
+	RunState.guided_demo_shown = true
+	GameEvents.notice.emit("穿甲弹：一弹贯穿 %d 个敌人" % hit_count)
+
+
+## 结算页「换角色」：复用现有角色选择面板，并允许取消回战报。
+func _on_change_character() -> void:
+	if _character_select == null or not is_instance_valid(_character_select):
+		_character_select = CharacterSelect.new()
+		add_child(_character_select)
+		_character_select.character_chosen.connect(_on_character_selected)
+		if _character_select.has_signal(&"cancelled"):
+			_character_select.cancelled.connect(_on_character_cancelled)
+	_character_select.allow_cancel = true
+	_game_over.hide()
+	_character_select.open()
+
+
+func _on_character_selected(character_id: StringName) -> void:
+	_character_override = character_id
+	start_new_run()
+
+
+## 取消换角色：战报原样回到屏幕上，结果与奖励都不重算。
+func _on_character_cancelled() -> void:
+	_game_over.show()
 
 
 ## 应用主菜单选定的角色（初始偏移 + 天赋层）。
@@ -119,7 +233,8 @@ func _on_wave_cleared(_wave_index: int) -> void:
 		return
 	_clear_remaining_enemies()
 	_wave_pending_shop = true
-	# 等升级卡处理完再开商店
+	# 波末先把排队中的升级依次消化掉，再开商店：引导首波里首卡之后的升级都排在这里。
+	call_deferred("_try_open_upgrade")
 	call_deferred("_try_open_shop")
 
 
@@ -141,7 +256,13 @@ func _try_open_shop() -> void:
 		return
 	_wave_pending_shop = false
 	var is_final: bool = _spawner.wave_index >= GameConfig.TOTAL_WAVES
-	_shop.open(_spawner.wave_index, is_final)
+	# 开店前把场上还没吸到的金币结清：首店的余额必须是玩家这一波真正赚到的钱，
+	# 否则「差 1 金买不起」会变成玩家无法理解的结果。
+	GoldPickup.settle_all(get_tree())
+	if _guided_active and RunState.guided_first_pick_done:
+		_shop.open_guided(_spawner.wave_index, RunState.guided_first_pick_id, is_final)
+	else:
+		_shop.open(_spawner.wave_index, is_final)
 	if _autoplay:
 		call_deferred("_autoplay_shop", is_final)
 
@@ -231,7 +352,17 @@ func _try_open_upgrade() -> void:
 		return
 	if _upgrade_panel.is_open():
 		return
+	# 引导局的第一波第一次升级固定走三张指定卡，让「选什么」和「屏幕上发生什么」一一对应。
+	var guided_pick: bool = _guided_active \
+		and _spawner.wave_index == 1 \
+		and not RunState.guided_first_pick_done
+	# 首卡之后的升级先排队，等波末再依次选：战斗中反复弹窗会打断战果观察。
+	if _guided_active and _spawner.wave_index == 1 and not guided_pick and _spawner.wave_active:
+		return
 	_pending_levelups -= 1
+	_upgrade_panel.guided_first_pick = guided_pick
+	if guided_pick:
+		RunState.guided_first_pick_shown = true
 	_upgrade_panel.open()
 	if _autoplay:
 		call_deferred("_autoplay_upgrade")
@@ -248,6 +379,13 @@ func _autoplay_upgrade() -> void:
 
 
 func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
+	# 战果对照的基线必须在加成生效前取：疾射要比的是「选之前」的连发间隔。
+	_demo_baseline_interval = _last_fire_interval
+	var guided_pick: bool = _guided_active \
+		and _spawner.wave_index == 1 \
+		and not RunState.guided_first_pick_done
+	if guided_pick:
+		_begin_guided_demo(upgrade.id)
 	RunState.record_upgrade(upgrade.id)
 	RunState.damage_mult += upgrade.damage_mult_add
 	RunState.fire_rate_mult += upgrade.fire_rate_mult_add
@@ -273,6 +411,26 @@ func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
 	GameEvents.upgrade_applied.emit(upgrade.id, upgrade.title)
 	call_deferred("_try_open_upgrade")
 	call_deferred("_try_open_shop")
+
+
+## 首选落袋：记下这一手是什么，摆一组对齐的和一组横向分开的杂兵，
+## 并开一个观察窗——战果提示只在这个窗口里由真实战斗事件触发。
+func _begin_guided_demo(pick_id: StringName) -> void:
+	RunState.guided_first_pick_done = true
+	RunState.guided_first_pick_id = pick_id
+	RunState.guided_demo_id = pick_id
+	RunState.guided_demo_shown = false
+	RunState.guided_demo_deadline = RunState.survival_time + GameConfig.GUIDED_DEMO_SECONDS
+	if is_instance_valid(_spawner):
+		_spawner.spawn_demo_groups()
+	GameEvents.notice.emit("已装备「%s」" % _upgrade_title(pick_id))
+
+
+func _upgrade_title(upgrade_id: StringName) -> String:
+	for up in _upgrade_panel._upgrade_pool.all():
+		if up.id == upgrade_id:
+			return up.title
+	return String(upgrade_id)
 
 
 ## 技能卡：等级由面板内的 Skills.learn() 增加，这里只做联动。

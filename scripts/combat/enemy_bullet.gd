@@ -7,6 +7,9 @@ const HIT_RADIUS := 9.0
 
 var velocity: Vector2 = Vector2.ZERO
 var damage: float = 6.0
+## 发射来源：结算页按原型归因（B2）。
+var source_wave: int = -1
+var source_archetype: int = -1
 
 var _life: float = 6.0
 var _spin: float = 0.0
@@ -34,7 +37,8 @@ func _check_player_hit() -> void:
 		return
 	if position.distance_to(player.position) > HIT_RADIUS + GameConfig.PLAYER_RADIUS:
 		return
-	player.take_damage(damage)
+	player.take_damage(damage, source_wave, source_archetype,
+		GameEvents.HitSource.ENEMY_SHOT, source_archetype >= 0)
 	queue_free()
 
 

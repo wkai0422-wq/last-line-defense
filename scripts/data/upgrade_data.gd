@@ -10,6 +10,9 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var description: String = ""
 @export var rarity: Rarity = Rarity.COMMON
 @export var max_stacks: int = 5
+## 战术标签：用一句用途说明这卡解决什么问题（「群伤」「覆盖」「持续输出」）。
+## 留空时 UI 不显示标签行，普通卡池不受影响。
+@export var tactic_tag: String = ""
 
 @export_group("属性增量")
 @export var damage_mult_add: float = 0.0

@@ -7,6 +7,7 @@ script = ExtResource("1_upgrade")
 id = &"pierce"
 title = "穿甲弹"
 description = "子弹额外穿透 1 个敌人"
+tactic_tag = "群伤"
 rarity = 1
 max_stacks = 4
 pierce_add = 1

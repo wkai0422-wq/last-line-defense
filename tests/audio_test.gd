@@ -57,11 +57,13 @@ func _test_shake() -> void:
 	target.position = Vector2(10.0, 20.0)
 	ScreenFx.attach_target(target)
 	ScreenFx.shake(20.0)
-	# 采样数帧内的最大偏移
+	# 采样最大偏移：无头模式帧间隔很小，位移要几帧才铺开，所以按「直到出现明显偏移」采样。
 	var max_offset := 0.0
-	for i in 8:
+	for i in 200:
 		await get_tree().process_frame
 		max_offset = maxf(max_offset, target.position.distance_to(Vector2(10.0, 20.0)))
+		if max_offset > 0.5:
+			break
 	_check(max_offset > 0.5, "震动期间偏移 %.2f px" % max_offset)
 	await get_tree().create_timer(0.5).timeout
 	_check(target.position.is_equal_approx(Vector2(10.0, 20.0)),

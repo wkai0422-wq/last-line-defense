@@ -7,6 +7,7 @@ script = ExtResource("1_upgrade")
 id = &"fire_rate"
 title = "急速扳机"
 description = "射速 +18%"
+tactic_tag = "持续输出"
 rarity = 0
 max_stacks = 8
 fire_rate_mult_add = 0.18

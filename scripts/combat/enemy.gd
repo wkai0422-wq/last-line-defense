@@ -8,6 +8,9 @@ enum Kind { NORMAL, ELITE, BOSS, FAST }
 
 const ENEMY_BULLET_SCENE := preload("res://scenes/combat/enemy_bullet.tscn")
 
+## 普通怪掉血后血条显示多久（秒）。精英/Boss 不受此限制，始终显示。
+const BAR_SHOW_SECONDS := 2.5
+
 var kind: int = Kind.NORMAL
 var archetype: int = EnemyKindDef.Archetype.GRUNT
 var max_health: float = 18.0
@@ -20,11 +23,16 @@ var body_radius: float = 26.0
 var wave_index: int = 1
 ## 按比例抵消伤害（0.25 = 减伤 25%）。
 var armor: float = 0.0
+## 演示用：原地待命不推进（首选后的战果演示敌群）。
+var freeze_movement: bool = false
 
 var _touch_timer: float = 0.0
 ## 是否顶在玩家身上（此时停止前进，持续施压）
 var _blocking: bool = false
 var _hit_flash: float = 0.0
+## 受伤后血条显示的剩余时长。按需显示而非常驻：
+## 同屏几十只怪都挂血条是最大的视觉噪声，而且满血血条不携带任何信息。
+var _bar_timer: float = 0.0
 var _wobble: float = 0.0
 var _shot_timer: float = 0.0
 ## 元素属性：玩家子弹按克制表结算伤害倍率，BOSS 固定为虚空（无克制关系）。
@@ -135,6 +143,7 @@ func take_damage(amount: float, armor_pen: float = 0.0) -> void:
 	var effective_armor := maxf(0.0, armor * (1.0 - clampf(armor_pen, 0.0, 1.0)))
 	health -= amount * (1.0 - effective_armor)
 	_hit_flash = 0.12
+	_bar_timer = BAR_SHOW_SECONDS
 	if health <= 0.0:
 		_die()
 	queue_redraw()
@@ -255,6 +264,8 @@ func _process(delta: float) -> void:
 	if health <= 0.0:
 		return
 	_wobble += delta * (2.0 if is_special() else 4.0)
+	if _bar_timer > 0.0:
+		_bar_timer = maxf(0.0, _bar_timer - delta)
 	var drift := sin(_wobble) * 14.0
 	_tick_slow(delta)
 
@@ -262,14 +273,16 @@ func _process(delta: float) -> void:
 		_process_hover(delta, drift)
 		return
 
+	# 演示敌群（首选后的对齐组 / 横向组）原地待命，让战果在稳定画面里被看清。
+	if freeze_movement:
+		_tick_timers(delta)
+		queue_redraw()
+		return
+
 	# 贴到玩家身上就停下持续施压，不再穿过防线继续下滑
 	if _blocking:
-		_touch_timer = maxf(0.0, _touch_timer - delta)
-		if _hit_flash > 0.0:
-			_hit_flash -= delta
-			queue_redraw()
-		else:
-			queue_redraw()
+		_tick_timers(delta)
+		queue_redraw()
 		_check_player_contact()
 		return
 
@@ -284,15 +297,18 @@ func _process(delta: float) -> void:
 			_shot_timer = lerpf(GameConfig.BOSS_SHOT_INTERVAL, GameConfig.BOSS_SHOT_INTERVAL_MIN, rage)
 			_fire_at_player()
 
-	if _hit_flash > 0.0:
-		_hit_flash -= delta
-		queue_redraw()
-
-	_touch_timer = maxf(0.0, _touch_timer - delta)
+	_tick_timers(delta)
 	_check_player_contact()
 
 	if position.y > GameConfig.DESPAWN_Y:
 		queue_free()
+
+
+func _tick_timers(delta: float) -> void:
+	if _hit_flash > 0.0:
+		_hit_flash -= delta
+		queue_redraw()
+	_touch_timer = maxf(0.0, _touch_timer - delta)
 
 
 func _tick_slow(delta: float) -> void:
@@ -336,6 +352,8 @@ func _fire_at_player() -> void:
 	var shot_speed := def.shot_speed if def.shot_speed > 0.0 else GameConfig.BOSS_SHOT_SPEED
 	var shot_mult := def.shot_damage_mult if def.shot_damage_mult > 0.0 else GameConfig.BOSS_SHOT_DAMAGE_MULT
 	bullet.setup(player.position - bullet.position, shot_speed, touch_damage * shot_mult)
+	bullet.source_wave = wave_index
+	bullet.source_archetype = archetype
 	get_parent().add_child(bullet)
 
 
@@ -351,7 +369,9 @@ func _check_player_contact() -> void:
 	if _touch_timer > 0.0:
 		return
 	_touch_timer = GameConfig.ENEMY_TOUCH_COOLDOWN
-	player.take_damage(touch_damage)
+	# 来源可追溯：结算页据此把伤害归因到具体原型（装甲敌人等）。
+	player.take_damage(touch_damage, wave_index, archetype,
+		GameEvents.HitSource.ENEMY_CONTACT, true)
 	# 普通怪被撞击时受伤，精英/Boss 只吃少量反伤
 	take_damage(touch_damage * (0.15 if is_special() else 0.5))
 
@@ -399,13 +419,22 @@ func _draw() -> void:
 			Vector2(body_radius * 0.6, -body_radius * 0.75),
 		]), Color(1.0, 0.85, 0.3))
 
-	# 血条（精英/Boss 更粗）
+	# 血条：按需显示。精英/Boss 常驻（它们的存在感需要血条撑着），
+	# 普通怪只有掉血后 2.5 秒内才显示，避免满屏血条噪声。
+	if not _should_show_bar():
+		return
 	var w := body_radius * 2.0
 	var bar_h := 9.0 if is_special() else 5.0
 	var bar_y := -body_radius - 14.0
 	var ratio := health_ratio()
 	draw_rect(Rect2(-w * 0.5, bar_y, w, bar_h), Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(-w * 0.5, bar_y, w * ratio, bar_h), Color(0.45, 0.95, 0.55))
+
+
+func _should_show_bar() -> bool:
+	if is_special():
+		return true
+	return _bar_timer > 0.0
 
 
 ## 每种原型的轮廓都不同，保证不看颜色也能区分。

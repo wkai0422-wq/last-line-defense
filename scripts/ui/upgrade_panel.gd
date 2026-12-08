@@ -14,6 +14,8 @@ class CardView:
 	var skill: SkillData = null
 	var level: int = 0          ## 技能卡：本张会把技能升到第几级
 	var title: String = ""
+	## 战术标签：引导首卡用它解释「这张卡打什么」；为空时不显示。
+	var tactic_tag: String = ""
 	var desc: String = ""
 	var rarity: int = 0
 	var color: Color = Color.WHITE
@@ -25,6 +27,12 @@ var _views: Array[CardView] = []
 var _upgrade_pool: UpgradePool
 var _rng := RandomNumberGenerator.new()
 var _root: Control
+## 引导首卡：标题与牌池都走固定内容（A3）。由 Main 在开局时写入。
+var guided_first_pick: bool = false
+## 面板标题：引导首卡用「选择强化」。
+var _title_text: String = "升级！选择一项强化或技能"
+## 单次输入只应用一张卡：已选过就忽略后续输入。
+var _chosen: bool = false
 
 
 func _ready() -> void:
@@ -49,12 +57,33 @@ func close() -> void:
 
 
 func open(choices: int = GameConfig.UPGRADE_CHOICES) -> void:
-	_views = _roll_views(choices)
+	_chosen = false
+	_title_text = "升级！选择一项强化或技能"
+	if guided_first_pick:
+		_title_text = "选择强化"
+		_views = _roll_guided_views()
+		if _views.is_empty():
+			# 引导牌池缺资源：回退常规抽牌并记录配置错误。
+			push_error("引导首卡资源缺失：%s" % [", ".join(GameConfig.GUIDED_UPGRADE_IDS)])
+			_views = _roll_views(choices)
+	else:
+		_views = _roll_views(choices)
 	if _views.is_empty():
 		return
 	_build_ui()
 	visible = true
 	get_tree().paused = true
+
+
+## 引导首卡：固定用 pierce / multishot / fire_rate，顺序与资源一致。
+func _roll_guided_views() -> Array[CardView]:
+	var views: Array[CardView] = []
+	var fixed := _upgrade_pool.draw_fixed(GameConfig.GUIDED_UPGRADE_IDS, RunState)
+	if fixed.is_empty():
+		return views
+	for up in fixed:
+		views.append(_make_upgrade_view(up))
+	return views
 
 
 ## 抽卡：技能与升级卡混合。技能池可用时至少给 1 张技能卡。
@@ -122,6 +151,7 @@ func _make_upgrade_view(up: UpgradeData) -> CardView:
 	v.is_skill = false
 	v.upgrade = up
 	v.title = up.title
+	v.tactic_tag = up.tactic_tag
 	v.desc = up.description
 	v.rarity = up.rarity
 	v.color = up.rarity_color()
@@ -161,7 +191,7 @@ func _build_ui() -> void:
 	scroll.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "升级！选择一项强化或技能"
+	title.text = _title_text
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 44)
 	vbox.add_child(title)
@@ -206,10 +236,22 @@ func _make_card_slot(card: CardView) -> Control:
 
 	var head := Label.new()
 	var tag := "技能" if card.is_skill else "强化"
-	head.text = "%s  [%s·%s]" % [card.title, tag, _rarity_name(card.rarity)]
+	# 引导首卡：正式名称独占一行，战术标签与效果另起，顺序固定为
+	# 正式名称 / 战术标签 / 效果。常规卡沿用原有的「名称 [类型·稀有度]」。
+	if card.tactic_tag != "":
+		head.text = card.title
+	else:
+		head.text = "%s  [%s·%s]" % [card.title, tag, _rarity_name(card.rarity)]
 	head.add_theme_font_size_override("font_size", 34)
 	head.add_theme_color_override("font_color", card.color)
 	box.add_child(head)
+
+	if card.tactic_tag != "":
+		var tactic := Label.new()
+		tactic.text = "［%s］" % card.tactic_tag
+		tactic.add_theme_font_size_override("font_size", 26)
+		tactic.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+		box.add_child(tactic)
 
 	var desc := Label.new()
 	desc.text = card.desc
@@ -292,6 +334,10 @@ func _card_style(card_color: Color, tint: float) -> StyleBoxFlat:
 
 
 func _on_card_pressed(card: CardView) -> void:
+	# 连点 + 键鼠组合只应用一次：面板收起后直接忽略后续输入。
+	if _chosen or not visible:
+		return
+	_chosen = true
 	visible = false
 	get_tree().paused = false
 	if card.is_skill:

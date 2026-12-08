@@ -22,6 +22,28 @@ func all() -> Array[UpgradeData]:
 	return _upgrades
 
 
+## 按 id 取卡；找不到返回 null。引导牌池用它在指定顺序里取固定卡。
+func get_by_id(id: StringName) -> UpgradeData:
+	for upgrade in _upgrades:
+		if upgrade.id == id:
+			return upgrade
+	return null
+
+
+## 按给定顺序取一组固定卡（引导首次三选一）。
+## 任一张缺失或已满层时返回空数组，由调用方回退到常规抽牌并记录配置错误。
+func draw_fixed(ids: Array[StringName], run: RunState) -> Array[UpgradeData]:
+	var picked: Array[UpgradeData] = []
+	for id in ids:
+		var upgrade := get_by_id(id)
+		if upgrade == null:
+			return []
+		if not upgrade.can_stack(run.upgrade_stacks(upgrade.id)):
+			return []
+		picked.append(upgrade)
+	return picked
+
+
 func draw(count: int, run: RunState, rng: RandomNumberGenerator) -> Array[UpgradeData]:
 	var candidates: Array[UpgradeData] = []
 	for upgrade in _upgrades:
