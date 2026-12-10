@@ -54,6 +54,7 @@ func start_new_run() -> void:
 	if _restart_lock:
 		return
 	_restart_lock = true
+	Engine.time_scale = 1.0
 	call_deferred("_release_restart_lock")
 	_run_over = false
 	_wave_pending_shop = false
@@ -209,6 +210,7 @@ func _apply_character() -> void:
 func _process(delta: float) -> void:
 	if RunState.is_run_active and not _run_over:
 		RunState.tick(delta)
+		RunState.tick_combo(delta)
 	# AUTOPLAY 下每 10 秒打一次状态快照，方便无桌面环境看推进情况
 	if _autoplay and not _run_over:
 		_log_timer += delta
@@ -390,7 +392,7 @@ func _on_upgrade_chosen(upgrade: UpgradeData) -> void:
 	RunState.damage_mult += upgrade.damage_mult_add
 	RunState.fire_rate_mult += upgrade.fire_rate_mult_add
 	RunState.projectile_count += upgrade.projectile_count_add
-	RunState.crit_chance = clampf(RunState.crit_chance + upgrade.crit_chance_add, 0.0, 1.0)
+	RunState.crit_chance = minf(RunState.crit_chance + upgrade.crit_chance_add, 1.0)
 	RunState.pierce += upgrade.pierce_add
 	RunState.max_health_bonus += upgrade.max_health_add
 	RunState.regen_per_second += upgrade.regen_add
@@ -438,10 +440,50 @@ func _upgrade_title(upgrade_id: StringName) -> String:
 func _on_skill_chosen(skill: SkillData, new_level: int) -> void:
 	if skill == null:
 		return
+	_apply_skill_stat_bonus(skill)
 	_sync_bonds_from_skills()
 	GameEvents.notice.emit("%s Lv.%d" % [skill.display_name, new_level])
 	call_deferred("_try_open_upgrade")
 	call_deferred("_try_open_shop")
+
+
+## 被动技能的每级属性加成与少数技能的负面代价在这里写入 RunState。
+func _apply_skill_stat_bonus(skill: SkillData) -> void:
+	if skill.is_passive and skill.stat_bonus_key != &"" and skill.stat_bonus_per_level != 0.0:
+		var delta := skill.stat_bonus_per_level
+		match skill.stat_bonus_key:
+			&"damage_mult":
+				RunState.damage_mult += delta
+			&"fire_rate_mult":
+				RunState.fire_rate_mult += delta
+			&"crit_chance":
+				RunState.crit_chance = minf(RunState.crit_chance + delta, 1.0)
+			&"crit_mult":
+				RunState.crit_mult += delta
+			&"max_health":
+				RunState.max_health_bonus += delta
+			&"regen_per_second":
+				RunState.regen_per_second += delta
+			&"damage_reduction":
+				RunState.damage_reduction = clampf(RunState.damage_reduction + delta, 0.0, 0.8)
+			&"pierce":
+				RunState.pierce += int(round(delta))
+			&"projectile_count":
+				RunState.projectile_count += int(round(delta))
+			&"fire_range":
+				RunState.fire_range_bonus += delta
+			&"projectile_speed":
+				RunState.projectile_speed_bonus += delta
+			&"lifesteal":
+				RunState.lifesteal += delta
+	match skill.id:
+		&"body_blood_rage":
+			RunState.max_health_bonus -= 8.0
+		&"body_golden_bell":
+			RunState.fire_rate_mult = maxf(0.25, RunState.fire_rate_mult - 0.06)
+		&"summon_spirit":
+			RunState.max_health_bonus -= GameConfig.PLAYER_MAX_HEALTH * 0.05
+	RunState.stat_changed.emit()
 
 
 ## 把已学技能的标签汇总喂给羁绊系统。
@@ -498,6 +540,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## 结算页「返回主菜单」。
 func _on_menu_requested() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/game/main_menu.tscn")
 

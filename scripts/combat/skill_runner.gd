@@ -68,11 +68,10 @@ func _rebuild_persistent(skill_id: StringName) -> void:
 			old.queue_free()
 		var aura := AURA_SCRIPT.new() as Aura
 		var lv := Skills.level_of(skill_id)
-		aura.setup(
-			maxf(60.0, skill.aura_radius_per_level * lv),
-			maxf(1.0, skill.aura_damage_per_level * lv),
-			0.5
-		)
+		var aura_r := maxf(60.0, skill.aura_radius_per_level * lv) * RunState.talent_aura_radius_mult
+		var aura_dmg := maxf(1.0, skill.aura_damage_per_level * lv) * RunState.talent_skill_damage_mult
+		aura.skill_id = skill_id
+		aura.setup(aura_r, aura_dmg, 0.5)
 		aura.name = "Aura_%s" % String(skill_id)
 		add_child(aura)
 		_bodies[skill_id] = aura
@@ -92,10 +91,11 @@ func _refresh_summons(skill_id: StringName, skill: SkillData) -> void:
 			alive.append(s)
 	list = alive
 
-	var dmg := maxf(1.0, skill.summon_damage_per_level * lv)
+	var dmg := maxf(1.0, skill.summon_damage_per_level * lv) * RunState.talent_skill_damage_mult
 	var hp := maxf(20.0, skill.summon_health_per_level * lv)
 	while list.size() < want:
 		var s := SUMMON_SCRIPT.new() as Summon
+		s.skill_id = skill_id
 		s.setup(dmg, 0.9, GameConfig.BASE_FIRE_RANGE, hp)
 		# 在玩家周围摆开，避免与玩家圆形重叠
 		var idx := list.size()
@@ -167,20 +167,31 @@ func _cast(skill: SkillData, lv: int) -> bool:
 
 
 func _fire_at(target: Node2D, dmg: float, skill: SkillData) -> bool:
+	var world := _world_node()
+	if world == null:
+		return false
 	var bullet := PROJECTILE_SCENE.instantiate() as Projectile
 	if bullet == null:
 		return false
-	bullet.position = _player.position
-	var dir := (target.position - _player.position).normalized()
+	var origin := _player.global_position if _player.is_inside_tree() else _player.position
+	var target_pos := target.global_position if target.is_inside_tree() else target.position
+	bullet.position = world.to_local(origin) if world is Node2D and world.is_inside_tree() else origin
+	var dir := (target_pos - origin).normalized()
 	var speed := GameConfig.BASE_PROJECTILE_SPEED
 	# 物理类子弹更慢更粗，法术更快，视觉上可区分
 	if skill.category == SkillData.Category.PHYSICAL:
 		speed *= 0.8
 	elif skill.category == SkillData.Category.SPELL:
 		speed *= 1.15
-	var scaled := dmg * RunState.total_damage_mult()
-	bullet.setup(dir, speed, scaled, false, 0)
-	get_parent().add_child(bullet)
+	var scaled := dmg * RunState.total_damage_mult() * RunState.talent_skill_damage_mult
+	var elem := _skill_element(skill)
+	bullet.setup(dir, speed, scaled, false, 0, 0, 0, elem)
+	world.add_child(bullet)
+	if skill.id in [&"spell_lightning", &"spell_void_ray", &"spell_meteor",
+			&"single_judgement", &"single_assassinate", &"single_pierce_shot"]:
+		var col := Element.color_of(elem) if elem != Element.Type.NONE else _category_color(skill)
+		SkillVfx.spawn(world, skill.id, bullet.position,
+			world.to_local(target_pos) if world is Node2D and world.is_inside_tree() else target_pos, col)
 	return true
 
 
@@ -204,7 +215,7 @@ func _cast_aoe(skill: SkillData, _lv: int, dmg: float) -> bool:
 			best_count = count
 			center = na.position
 	var radius := 150.0
-	var scaled := dmg * RunState.total_damage_mult()
+	var scaled := dmg * RunState.total_damage_mult() * RunState.talent_skill_damage_mult
 	for node in enemies:
 		var enemy := node as Enemy
 		if enemy == null or not enemy.is_alive():
@@ -217,10 +228,43 @@ func _cast_aoe(skill: SkillData, _lv: int, dmg: float) -> bool:
 
 ## 群体技能的地面爆点表现（短暂存在的圆环，自毁）；纯表现，伤害已在 _cast_aoe 结算。
 func _spawn_burst(center: Vector2, radius: float, skill: SkillData) -> void:
+	var world := _world_node()
+	if world == null:
+		return
+	var origin := _player.global_position if _player.is_inside_tree() else _player.position
+	if skill.id in [&"aoe_meteor_rain", &"aoe_blade_storm", &"aoe_poison_cloud", &"aoe_shockwave"]:
+		SkillVfx.spawn(world, skill.id, origin, center, _category_color(skill), radius)
+		return
 	var burst := BurstFx.new()
 	burst.setup(radius, _category_color(skill))
 	burst.position = center
-	get_parent().add_child(burst)
+	world.add_child(burst)
+
+
+func _world_node() -> Node:
+	if _player != null and _player.get_parent() != null:
+		return _player.get_parent()
+	return get_parent()
+
+
+func _skill_element(skill: SkillData) -> int:
+	if skill.tags.has("fire"):
+		return Element.Type.FIRE
+	if skill.tags.has("ice"):
+		return Element.Type.ICE
+	if skill.tags.has("lightning"):
+		return Element.Type.LIGHTNING
+	if skill.tags.has("void"):
+		return Element.Type.VOID
+	if skill.tags.has("holy"):
+		return Element.Type.HOLY
+	if skill.tags.has("poison"):
+		return Element.Type.POISON
+	if skill.tags.has("dark"):
+		return Element.Type.DARK
+	if skill.tags.has("physical"):
+		return Element.Type.PHYSICAL
+	return Element.Type.NONE
 
 
 func _category_color(skill: SkillData) -> Color:

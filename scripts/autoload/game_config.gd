@@ -170,6 +170,10 @@ const SHAKE_HURT := 6.0
 const SHAKE_KILL := 1.2
 const SHAKE_KILL_SPECIAL := 10.0
 const SHAKE_DURATION := 0.18
+## 击杀精英/Boss 的顿帧时长（秒）。
+const HITSTOP_KILL_SPECIAL := 0.09
+## 连击窗口：这段时间内再次击杀则连击 +1，否则断连。
+const COMBO_WINDOW := 2.5
 ## 暴击白闪。
 const FLASH_ALPHA := 0.28
 const FLASH_DURATION := 0.09

@@ -5,7 +5,8 @@ extends Control
 const GAME_SCENE := "res://scenes/game/main.tscn"
 
 var _meta_panel: MetaPanel
-var _stats_label: Label
+var _record_values: Array[Label] = []
+var _preview: MenuArenaPreview
 var _start_button: Button
 var _status_label: Label
 ## 已经点过开始、正在切场景：锁住重复输入，单击/双击都只产生一个开局。
@@ -49,58 +50,132 @@ func _load_characters() -> Array:
 
 
 func _build_ui() -> void:
-	var background := ColorRect.new()
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.color = Color(0.055, 0.063, 0.086)
-	add_child(background)
+	var menu_tex := ArtAssets.menu_bg()
+	if menu_tex != null:
+		var bg := TextureRect.new()
+		bg.name = "MenuKeyArt"
+		bg.texture = menu_tex
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.z_index = -2
+		add_child(bg)
+
+		var scrim := ColorRect.new()
+		scrim.color = Color(0.03, 0.04, 0.08, 0.44)
+		scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scrim.z_index = -1
+		add_child(scrim)
+	else:
+		var background := ArenaBackground.new()
+		background.name = "ArenaBackground"
+		background.z_index = -1
+		add_child(background)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 60)
-	margin.add_theme_constant_override("margin_right", 60)
-	margin.add_theme_constant_override("margin_top", 140)
-	margin.add_theme_constant_override("margin_bottom", 120)
+	margin.add_theme_constant_override("margin_left", 42)
+	margin.add_theme_constant_override("margin_right", 42)
+	margin.add_theme_constant_override("margin_top", 32)
+	margin.add_theme_constant_override("margin_bottom", 30)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 26)
+	column.add_theme_constant_override("separation", 10)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(column)
+
+	var crest := ArtAssets.ui_crest()
+	if crest != null:
+		var crest_rect := TextureRect.new()
+		crest_rect.texture = crest
+		crest_rect.custom_minimum_size = Vector2(72, 72)
+		crest_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crest_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		crest_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(crest_rect)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "守线行动  /  最后一道防线"
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyebrow.add_theme_font_size_override("font_size", 19)
+	eyebrow.add_theme_color_override("font_color", Color(0.98, 0.72, 0.36))
+	column.add_child(eyebrow)
 
 	var title := Label.new()
 	title.text = "最后防线"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 96)
-	title.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+	title.add_theme_font_size_override("font_size", 78)
+	title.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	title.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.12, 0.96))
+	title.add_theme_constant_override("outline_size", 10)
 	column.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "守住十波，别让它们越过底线"
+	subtitle.text = "每一波，都把防线推向极限"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 28)
-	subtitle.add_theme_color_override("font_color", Color(0.66, 0.72, 0.82))
+	subtitle.add_theme_font_size_override("font_size", 22)
+	subtitle.add_theme_color_override("font_color", Color(0.74, 0.82, 0.92))
 	column.add_child(subtitle)
 
-	column.add_child(_spacer(60))
+	_preview = MenuArenaPreview.new()
+	_preview.name = "MenuArenaPreview"
+	_preview.custom_minimum_size = Vector2(0, 250)
+	column.add_child(_preview)
 
-	_stats_label = Label.new()
-	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stats_label.add_theme_font_size_override("font_size", 26)
-	_stats_label.add_theme_color_override("font_color", Color(0.78, 0.84, 0.92))
-	column.add_child(_stats_label)
+	var records := PanelContainer.new()
+	records.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	records.add_theme_stylebox_override("panel", _panel_style())
+	column.add_child(records)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 4)
+	records.add_child(grid)
 
-	column.add_child(_spacer(30))
+	var metric_colors := [
+		Color(0.45, 0.84, 1.0),
+		Color(0.45, 0.92, 0.62),
+		Color(1.0, 0.84, 0.36),
+		Color(0.94, 0.96, 1.0),
+		Color(0.78, 0.84, 0.95),
+	]
+	var captions := ["最佳波次", "通关", "记忆点", "累计击杀", "作战分钟"]
+	for i in captions.size():
+		var metric := VBoxContainer.new()
+		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		metric.add_theme_constant_override("separation", 2)
+		var value := Label.new()
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value.add_theme_font_size_override("font_size", 28)
+		if ArtAssets.hud_font() != null:
+			value.add_theme_font_override("font", ArtAssets.hud_font())
+		value.add_theme_color_override("font_color", metric_colors[i])
+		metric.add_child(value)
+		var label := Label.new()
+		label.text = captions[i]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 16)
+		label.add_theme_color_override("font_color", Color(0.62, 0.72, 0.84))
+		metric.add_child(label)
+		grid.add_child(metric)
+		_record_values.append(value)
 
-	_start_button = _make_button("开始游戏", _on_start_pressed)
+	_start_button = _make_button("开始游戏", _on_start_pressed, true)
 	column.add_child(_start_button)
-	column.add_child(_make_button("永久升级", _on_meta_pressed))
-	column.add_child(_make_button("退出", _on_quit_pressed))
+	var secondary := HBoxContainer.new()
+	secondary.add_theme_constant_override("separation", 12)
+	column.add_child(secondary)
+	secondary.add_child(_make_button("永久升级", _on_meta_pressed))
+	secondary.add_child(_make_button("退出", _on_quit_pressed))
 
 	_status_label = Label.new()
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_label.add_theme_font_size_override("font_size", 24)
+	_status_label.add_theme_font_size_override("font_size", 20)
 	_status_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.46))
 	_status_label.text = ""
 	column.add_child(_status_label)
@@ -108,30 +183,38 @@ func _build_ui() -> void:
 	_refresh_stats()
 
 
-func _spacer(height: int) -> Control:
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, height)
-	return spacer
-
-
-func _make_button(text: String, handler: Callable) -> Button:
+func _make_button(text: String, handler: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 104)
-	button.add_theme_font_size_override("font_size", 36)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 76 if primary else 62)
+	button.add_theme_font_size_override("font_size", 30 if primary else 23)
+	if primary:
+		UiStyle.apply_primary_button(button)
+	else:
+		UiStyle.apply_secondary_button(button)
 	button.pressed.connect(handler)
 	return button
 
 
+func _panel_style() -> StyleBoxFlat:
+	return UiStyle.panel_box(Color(0.045, 0.065, 0.11, 0.88), Color(0.32, 0.52, 0.78, 0.62), 14, 2, 16, 14)
+
+
 func _refresh_stats() -> void:
 	var save := get_node_or_null("/root/Save")
-	if save == null or _stats_label == null:
+	if save == null or _record_values.size() != 5:
 		return
 	var minutes := int(float(save.get("total_play_time"))) / 60
-	_stats_label.text = "最高波次 %d    通关 %d 次    记忆点 %d    累计击杀 %d    总时长 %d 分钟" % [
-		int(save.get("best_wave")), int(save.get("clears")), int(save.get("points")),
-		int(save.get("total_kills")), minutes,
+	var values := [
+		str(int(save.get("best_wave"))),
+		str(int(save.get("clears"))),
+		str(int(save.get("points"))),
+		str(int(save.get("total_kills"))),
+		str(minutes),
 	]
+	for i in _record_values.size():
+		_record_values[i].text = values[i]
 
 
 func _on_start_pressed() -> void:

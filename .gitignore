@@ -15,7 +15,11 @@ export/
 _*.png
 _*.log
 _*.txt
+_launch_shot*.ps1
 debug.log
+
+# Godot 运行时用户数据（日志等，非项目内容）
+Godot/
 
 # 参考工程（第三方仓库，不入库）
 _ref/

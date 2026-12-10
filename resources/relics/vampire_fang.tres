@@ -10,6 +10,6 @@ description = "贪婪的獠牙，汲取更多生命。"
 rarity = 2
 price = 40
 kind = 1
-tags = PackedStringArray("blood")
+tags = PackedStringArray("berserk")
 bonus_lifesteal = 0.012
 bonus_max_health = 10.0

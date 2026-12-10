@@ -10,6 +10,6 @@ description = "轻若无物的靴子，出手更快。"
 rarity = 1
 price = 25
 kind = 1
-tags = PackedStringArray("swift")
+tags = PackedStringArray("hunter")
 bonus_fire_rate_mult = 0.12
 bonus_pickup = 0.1

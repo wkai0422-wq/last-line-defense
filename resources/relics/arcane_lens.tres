@@ -10,6 +10,6 @@ description = "放大法术能量的棱镜。"
 rarity = 1
 price = 25
 kind = 1
-tags = PackedStringArray("arcane")
+tags = PackedStringArray("spell")
 bonus_fire_range = 0.12
 bonus_projectile_speed = 0.12

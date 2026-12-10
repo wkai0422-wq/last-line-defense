@@ -21,6 +21,8 @@ func setup(text: String, color: Color, world_position: Vector2, is_crit: bool = 
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", CRIT_FONT if is_crit else NORMAL_FONT)
+	if ArtAssets.hud_font() != null:
+		label.add_theme_font_override("font", ArtAssets.hud_font())
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	label.add_theme_constant_override("outline_size", 6 if is_crit else 4)

@@ -6,7 +6,15 @@ extends Node2D
 
 enum Kind { NORMAL, ELITE, BOSS, FAST }
 
+## 精英词缀：给精英随机一个战斗特性，让同档敌人也有变化。普通怪 / Boss 不带词缀。
+enum Affix { NONE, HASTY, HARDENED, VAMPIRIC, SPLITTING }
+
 const ENEMY_BULLET_SCENE := preload("res://scenes/combat/enemy_bullet.tscn")
+const AFFIX_SPEED_MULT := 1.30
+const AFFIX_ARMOR := 0.22
+const AFFIX_VAMP_HEAL_RATIO := 0.04
+const AFFIX_SPLIT_COUNT := 2
+const AFFIX_SPLIT_HEALTH_RATIO := 0.14
 
 ## 普通怪掉血后血条显示多久（秒）。精英/Boss 不受此限制，始终显示。
 const BAR_SHOW_SECONDS := 2.5
@@ -21,6 +29,7 @@ var xp_reward: int = 1
 var gold_reward: int = GameConfig.GOLD_NORMAL
 var body_radius: float = 26.0
 var wave_index: int = 1
+var affix: int = Affix.NONE
 ## 按比例抵消伤害（0.25 = 减伤 25%）。
 var armor: float = 0.0
 ## 演示用：原地待命不推进（首选后的战果演示敌群）。
@@ -43,9 +52,16 @@ var _slow_timer: float = 0.0
 
 
 func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: int,
-		p_kind: int = Kind.NORMAL, p_archetype: int = EnemyKindDef.Archetype.GRUNT) -> void:
+		p_kind: int = Kind.NORMAL, p_archetype: int = EnemyKindDef.Archetype.GRUNT,
+		p_affix: int = Affix.NONE) -> void:
 	kind = p_kind
 	archetype = p_archetype
+	affix = Affix.NONE
+	if kind == Kind.ELITE:
+		if p_affix < Affix.NONE:
+			affix = randi_range(Affix.HASTY, Affix.SPLITTING)
+		else:
+			affix = clampi(p_affix, Affix.NONE, Affix.SPLITTING)
 	max_health = p_health
 	health = p_health
 	speed = p_speed
@@ -85,8 +101,17 @@ func setup(p_health: float, p_speed: float, p_damage: float, p_xp: int, p_wave: 
 		_:
 			body_radius = 26.0 * def.size_mult
 			gold_reward = GameConfig.GOLD_NORMAL
+	_apply_affix()
 	_element = _default_element()
 	queue_redraw()
+
+
+func _apply_affix() -> void:
+	match affix:
+		Affix.HASTY:
+			speed *= AFFIX_SPEED_MULT
+		Affix.HARDENED:
+			armor = maxf(armor, AFFIX_ARMOR)
 
 
 ## 敌人元素按原型分配：普通杂兵无属性，快速兵雷，重甲兵物理，远程兵毒，
@@ -128,11 +153,39 @@ func health_ratio() -> float:
 func display_name() -> String:
 	match kind:
 		Kind.ELITE:
-			return "精英"
+			return "%s精英" % _affix_name() if affix != Affix.NONE else "精英"
 		Kind.BOSS:
 			return "首领"
 		_:
 			return kind_def().label
+
+
+func _affix_name() -> String:
+	match affix:
+		Affix.HASTY:
+			return "迅捷"
+		Affix.HARDENED:
+			return "坚甲"
+		Affix.VAMPIRIC:
+			return "嗜血"
+		Affix.SPLITTING:
+			return "分裂"
+		_:
+			return ""
+
+
+func affix_notice() -> String:
+	match affix:
+		Affix.HASTY:
+			return "迅捷精英来袭 · 移速提升"
+		Affix.HARDENED:
+			return "坚甲精英来袭 · 受到的伤害降低"
+		Affix.VAMPIRIC:
+			return "嗜血精英来袭 · 接触防线时恢复生命"
+		Affix.SPLITTING:
+			return "分裂精英来袭 · 击破后会分裂"
+		_:
+			return "首领出现" if kind == Kind.BOSS else "精英来袭"
 
 
 ## armor_pen 为无视护甲的比例（0.2 = 目标 25% 护甲只剩 5% 生效）。
@@ -171,8 +224,10 @@ func current_speed() -> float:
 
 
 func _die() -> void:
+	CombatFx.kill(get_tree(), position, _base_color(), is_special())
 	GameEvents.enemy_died.emit(position, xp_reward)
 	RunState.register_kill()
+	RunState.register_combo()
 	# 击杀给玩家加经验（会触发 level_up → 三选一升级卡）
 	RunState.add_xp(xp_reward)
 	_spawn_gold()
@@ -181,6 +236,8 @@ func _die() -> void:
 	_heal_on_kill()
 	Sfx.play(&"die")
 	ScreenFx.shake(GameConfig.SHAKE_KILL_SPECIAL if is_special() else GameConfig.SHAKE_KILL)
+	if is_special():
+		ScreenFx.hitstop(GameConfig.HITSTOP_KILL_SPECIAL)
 	if kind == Kind.BOSS:
 		GameEvents.boss_died.emit()
 	queue_free()
@@ -198,14 +255,16 @@ func _heal_on_kill() -> void:
 ## 分裂兵死亡时炸成若干小杂兵；小怪不再提供经验与金币，避免变成刷分点。
 func _spawn_split() -> void:
 	var def := kind_def()
-	if def.split_count <= 0 or get_parent() == null:
+	var split_count := maxi(def.split_count, AFFIX_SPLIT_COUNT if affix == Affix.SPLITTING else 0)
+	if split_count <= 0 or get_parent() == null:
 		return
 	var scene := load("res://scenes/combat/enemy.tscn") as PackedScene
-	for i in def.split_count:
+	var split_ratio := def.split_health_ratio if def.split_count > 0 else AFFIX_SPLIT_HEALTH_RATIO
+	for i in split_count:
 		var child := scene.instantiate() as Enemy
-		var spread := TAU * float(i) / float(def.split_count)
+		var spread := TAU * float(i) / float(split_count)
 		child.position = position + Vector2(cos(spread), 0.6 + sin(spread) * 0.4) * body_radius * 1.1
-		child.setup(max_health * def.split_health_ratio, speed * 1.1, touch_damage * 0.7,
+		child.setup(max_health * split_ratio, speed * 1.1, touch_damage * 0.7,
 			0, wave_index, Kind.NORMAL, EnemyKindDef.Archetype.GRUNT)
 		child.gold_reward = 0
 		child.add_to_group("enemies")
@@ -268,6 +327,9 @@ func _process(delta: float) -> void:
 		_bar_timer = maxf(0.0, _bar_timer - delta)
 	var drift := sin(_wobble) * 14.0
 	_tick_slow(delta)
+
+	if is_special() and Engine.get_process_frames() % 3 == 0:
+		queue_redraw()
 
 	if kind_def().hover_ratio > 0.0:
 		_process_hover(delta, drift)
@@ -374,12 +436,25 @@ func _check_player_contact() -> void:
 		GameEvents.HitSource.ENEMY_CONTACT, true)
 	# 普通怪被撞击时受伤，精英/Boss 只吃少量反伤
 	take_damage(touch_damage * (0.15 if is_special() else 0.5))
+	if affix == Affix.VAMPIRIC and is_alive():
+		health = minf(max_health, health + max_health * AFFIX_VAMP_HEAL_RATIO)
+		queue_redraw()
 
 
 func _base_color() -> Color:
 	match kind:
 		Kind.ELITE:
-			return Color(0.95, 0.62, 0.18)
+			match affix:
+				Affix.HASTY:
+					return Color(0.20, 0.83, 0.87)
+				Affix.HARDENED:
+					return Color(0.88, 0.72, 0.38)
+				Affix.VAMPIRIC:
+					return Color(0.92, 0.32, 0.40)
+				Affix.SPLITTING:
+					return Color(0.54, 0.82, 0.42)
+				_:
+					return Color(0.95, 0.62, 0.18)
 		Kind.BOSS:
 			return Color(0.72, 0.30, 0.92)
 		Kind.FAST:
@@ -393,31 +468,73 @@ func _draw() -> void:
 	if _hit_flash > 0.0:
 		base = base.lerp(Color(1, 1, 1), 0.6)
 
+	# 脚下椭圆阴影，提升立体接地感
+	draw_set_transform(Vector2(0, body_radius * 0.82), 0.0, Vector2(1.0, 0.34))
+	draw_circle(Vector2.ZERO, body_radius * 0.96, Color(0.0, 0.0, 0.0, 0.44))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	var tex := ArtAssets.enemy_sprite(archetype, kind == Kind.BOSS)
+
 	if is_special():
-		# 外圈光环，突出危险度
-		draw_circle(Vector2.ZERO, body_radius + 8.0, Color(base.r, base.g, base.b, 0.20))
+		var circle_tex := ArtAssets.vfx_magic_circle()
+		if tex != null and circle_tex != null:
+			var c_col := Color(0.82, 0.46, 1.0, 0.42) if kind == Kind.BOSS else Color(base.r, base.g, base.b, 0.38)
+			var c_sz := body_radius * (3.15 if kind == Kind.BOSS else 2.8)
+			draw_set_transform(Vector2.ZERO, _wobble * (0.35 if kind == Kind.BOSS else 0.55), Vector2.ONE)
+			draw_texture_rect(circle_tex, Rect2(-c_sz * 0.5, -c_sz * 0.5, c_sz, c_sz), false, c_col)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_circle(Vector2.ZERO, body_radius + 10.0, Color(base.r, base.g, base.b, 0.16))
+		if kind == Kind.ELITE:
+			var spin := _wobble * 0.9
+			for seg in 4:
+				var a0 := spin + float(seg) * (TAU * 0.25)
+				draw_arc(Vector2.ZERO, body_radius + 9.0, a0, a0 + TAU * 0.16,
+					10, Color(base.r, base.g, base.b, 0.85), 2.5)
+		else:
+			draw_arc(Vector2.ZERO, body_radius + 13.0, 0.0, TAU,
+				28, Color(0.82, 0.46, 1.0, 0.58), 2.5)
 
 	# 被减速时套一圈冰蓝色光环，让玩家看得出控制生效
 	if _slow_timer > 0.0:
-		draw_circle(Vector2.ZERO, body_radius + 4.0, Color(0.45, 0.85, 1.0, 0.28))
+		draw_circle(Vector2.ZERO, body_radius + 5.0, Color(0.45, 0.85, 1.0, 0.22))
+		draw_arc(Vector2.ZERO, body_radius + 5.0, 0.0, TAU, 20, Color(0.55, 0.90, 1.0, 0.72), 2.0)
 
-	# 统一深色描边：先画一圈略大的深色圆，把实体从暗底里「抠」出来。
-	# 描边画在 body_radius 外侧，不影响碰撞判定半径。
-	var ol_w := 4.0 if kind != Kind.NORMAL else 3.0
-	draw_circle(Vector2.ZERO, body_radius + ol_w, Color(0.02, 0.03, 0.05, 0.92))
+	if tex != null:
+		var scale_f := 2.55
+		if kind == Kind.BOSS:
+			scale_f = 2.65 * (1.0 + sin(_wobble) * 0.03)
+		elif archetype == EnemyKindDef.Archetype.RUNNER:
+			scale_f = 3.35
+		var sz := body_radius * scale_f
+		var tint := Color.WHITE
+		if kind == Kind.FAST:
+			tint = Color(0.75, 1.0, 0.92)
+		elif kind == Kind.ELITE:
+			tint = Color.WHITE.lerp(base, 0.35)
+		if _slow_timer > 0.0:
+			tint = tint.lerp(Color(0.65, 0.90, 1.0), 0.35)
+		draw_texture_rect(tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, tint)
+		if _hit_flash > 0.0:
+			draw_circle(Vector2.ZERO, body_radius * 0.9, Color(1.0, 0.96, 0.90, clampf(_hit_flash * 4.5, 0.0, 0.55)))
+	else:
+		# 统一深色描边：先画一圈略大的深色圆，把实体从暗底里「抠」出来。
+		# 描边画在 body_radius 外侧，不影响碰撞判定半径。
+		var ol_w := 4.0 if kind != Kind.NORMAL else 3.0
+		draw_circle(Vector2.ZERO, body_radius + ol_w, Color(0.02, 0.03, 0.05, 0.92))
 
-	_draw_body(base)
-	_draw_eyes()
+		_draw_body(base)
+		_draw_eyes()
 
-	if kind == Kind.BOSS:
-		# Boss 加冠
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-body_radius * 0.6, -body_radius * 0.75),
-			Vector2(-body_radius * 0.3, -body_radius * 1.15),
-			Vector2(0, -body_radius * 0.8),
-			Vector2(body_radius * 0.3, -body_radius * 1.15),
-			Vector2(body_radius * 0.6, -body_radius * 0.75),
-		]), Color(1.0, 0.85, 0.3))
+		if kind == Kind.BOSS:
+			# Boss 加冠
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-body_radius * 0.6, -body_radius * 0.75),
+				Vector2(-body_radius * 0.3, -body_radius * 1.15),
+				Vector2(0, -body_radius * 0.8),
+				Vector2(body_radius * 0.3, -body_radius * 1.15),
+				Vector2(body_radius * 0.6, -body_radius * 0.75),
+			]), Color(1.0, 0.85, 0.3))
 
 	# 血条：按需显示。精英/Boss 常驻（它们的存在感需要血条撑着），
 	# 普通怪只有掉血后 2.5 秒内才显示，避免满屏血条噪声。
@@ -425,10 +542,11 @@ func _draw() -> void:
 		return
 	var w := body_radius * 2.0
 	var bar_h := 9.0 if is_special() else 5.0
-	var bar_y := -body_radius - 14.0
+	var bar_y := -body_radius * (1.42 if tex != null else 1.0) - 14.0
 	var ratio := health_ratio()
-	draw_rect(Rect2(-w * 0.5, bar_y, w, bar_h), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(-w * 0.5, bar_y, w * ratio, bar_h), Color(0.45, 0.95, 0.55))
+	draw_rect(Rect2(-w * 0.5 - 1.0, bar_y - 1.0, w + 2.0, bar_h + 2.0), Color(0.02, 0.03, 0.06, 0.85))
+	draw_rect(Rect2(-w * 0.5, bar_y, w * ratio, bar_h),
+		Color(0.85, 0.42, 0.98) if kind == Kind.BOSS else Color(0.38, 0.92, 0.54))
 
 
 func _should_show_bar() -> bool:

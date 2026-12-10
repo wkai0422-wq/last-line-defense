@@ -267,8 +267,10 @@ func spawn_special(kind: int) -> void:
 		sp *= GameConfig.ELITE_SPEED_MULT
 		dmg *= GameConfig.ELITE_DAMAGE_MULT
 
-	enemy.setup(hp, sp, dmg, GameConfig.ENEMY_XP_REWARD * 5, wave_index, kind)
+	var affix := -1 if kind == Enemy.Kind.ELITE else Enemy.Affix.NONE
+	enemy.setup(hp, sp, dmg, GameConfig.ENEMY_XP_REWARD * 5, wave_index, kind,
+		EnemyKindDef.Archetype.GRUNT, affix)
 	add_child(enemy)
 	enemy.add_to_group("enemies")
 	Sfx.play(&"boss")
-	GameEvents.notice.emit("精英来袭" if kind == Enemy.Kind.ELITE else "首领出现")
+	GameEvents.notice.emit(enemy.affix_notice())

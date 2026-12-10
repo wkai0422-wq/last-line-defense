@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 	_check_hits()
+	queue_redraw()
 
 
 func _check_hits() -> void:
@@ -67,8 +68,9 @@ func _check_hits() -> void:
 
 		_hit_ids[id] = true
 		var mult := Element.multiplier(element_type, enemy.element())
-		var final_damage := damage * mult
+		var final_damage := damage * mult * RunState.combo_damage_mult()
 		GameEvents.enemy_hit.emit(enemy.position, final_damage, is_crit)
+		CombatFx.hit(get_tree(), enemy.position, Element.color_of(element_type), is_crit)
 		enemy.take_damage(final_damage, RunState.total_armor_pen())
 		_apply_on_hit(enemy)
 		Sfx.play(&"hit")
@@ -145,12 +147,32 @@ func _nearest_unhit(origin: Vector2) -> Enemy:
 
 
 func _draw() -> void:
-	var color := Element.color_of(element_type)
+	var base := Element.color_of(element_type)
+	var color := base.lightened(0.32) if is_crit else base
+	var r := GameConfig.BASE_PROJECTILE_RADIUS * (1.28 if is_crit else 1.0)
+	var speed := velocity.length()
+	if speed > 1.0:
+		var back := -velocity / speed
+		var trail_len := clampf(speed * 0.024, 14.0, 32.0)
+		for i in 4:
+			var t := float(i + 1) / 4.0
+			draw_circle(back * trail_len * t, r * (1.0 - t * 0.65),
+				Color(base.r, base.g, base.b, 0.44 * (1.0 - t * 0.72)))
+	var bolt_tex := ArtAssets.vfx_proj_bolt()
+	if bolt_tex != null:
+		var ang := velocity.angle() if speed > 1.0 else -PI * 0.5
+		var sz := r * 5.2
+		draw_circle(Vector2.ZERO, r * 1.25, Color(color.r, color.g, color.b, 0.20))
+		draw_set_transform(Vector2.ZERO, ang + PI * 0.5, Vector2.ONE)
+		draw_texture_rect(bolt_tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, color.lightened(0.22))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_circle(Vector2.ZERO, r * 1.45, Color(color.r, color.g, color.b, 0.22))
+		draw_circle(Vector2.ZERO, r, color)
+		draw_circle(Vector2.ZERO, r * 0.48, Color(1, 1, 1, 0.94))
 	if is_crit:
-		color = color.lightened(0.35)
-	draw_circle(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS, color)
-	draw_circle(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS * 0.45, Color(1, 1, 1, 0.9))
+		draw_arc(Vector2.ZERO, r + 3.0, 0.0, TAU, 16, Color(1, 0.96, 0.75, 0.88), 1.6)
 	# 有反弹次数时画一圈描边，方便肉眼确认反弹弹。
 	if ricochet_left > 0:
-		draw_arc(Vector2.ZERO, GameConfig.BASE_PROJECTILE_RADIUS + 3.0, 0.0, TAU, 16,
+		draw_arc(Vector2.ZERO, r + 4.5, 0.0, TAU, 16,
 			Color(1, 1, 1, 0.7), 1.5)

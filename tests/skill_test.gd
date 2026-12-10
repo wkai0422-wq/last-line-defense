@@ -64,8 +64,8 @@ func _test_skill_data_fields() -> void:
 	_check(desc.find("基础描述") >= 0, "description_at_level 含基础描述")
 	_check(desc.find("伤害 +20") >= 0, "description_at_level 含伤害增量（lv2=20）")
 	_check(desc.find("召唤数量 3") >= 0, "description_at_level 含召唤数量")
-	_check(desc.find("damage_mult +2") >= 0, "description_at_level 含属性加成")
-	_check(desc.find("负面：测试负面") >= 0, "description_at_level 含负面描述")
+	_check(desc.find("伤害 +2") >= 0, "description_at_level 含属性加成")
+	_check(desc.find("代价：测试负面") >= 0, "description_at_level 含负面描述")
 
 	var s2 := SkillData.new()
 	s2.category = SkillData.Category.SUMMON

@@ -10,6 +10,6 @@ description = "冰冷的碎片，减慢敌人脚步。"
 rarity = 1
 price = 25
 kind = 1
-tags = PackedStringArray("frost")
+tags = PackedStringArray("ice")
 bonus_slow = 0.06
 bonus_armor_pen = 0.08

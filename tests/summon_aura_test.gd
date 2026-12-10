@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _test_aura_damages_enemy()
 	await _test_summon_spawns()
 	await _test_summon_shoots()
+	await _test_spell_hits_enemy()
 	await _test_reset_clears()
 	print("")
 	print("==== %d passed, %d failed ====" % [_pass, _fail])
@@ -164,6 +165,42 @@ func _test_summon_shoots() -> void:
 
 	var lost := before - enemy.health
 	_check(lost > 0.0, "召唤物在 2.5s 内对远处敌人造成 %.0f 伤害" % lost)
+	if is_instance_valid(enemy):
+		enemy.queue_free()
+	await get_tree().process_frame
+
+
+func _test_spell_hits_enemy() -> void:
+	print("[主动法术技能从玩家位置命中敌人]")
+	RunState.start_run()
+	Skills.reset()
+	_runner.reset()
+	await get_tree().process_frame
+
+	var spell_skill: SkillData = null
+	if Skills.pool != null:
+		for skill in Skills.pool.all():
+			if skill.category == SkillData.Category.SPELL and not skill.is_passive:
+				spell_skill = skill
+				break
+	_check(spell_skill != null, "技能池里有主动法术技能")
+	if spell_skill == null:
+		return
+
+	Skills.learn(spell_skill)
+	var enemy: Enemy = ENEMY_SCENE.instantiate()
+	_world.add_child(enemy)
+	enemy.setup(9999.0, 0.0, 0.0, 1, 1)
+	enemy.position = _player.position + Vector2(0, -240)
+	enemy.add_to_group("enemies")
+	var before := enemy.health
+
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 2000 and is_instance_valid(enemy) and enemy.health >= before:
+		await get_tree().process_frame
+
+	_check(is_instance_valid(enemy) and enemy.health < before,
+		"主动法术弹道在世界坐标命中前方敌人（%.1f -> %.1f）" % [before, enemy.health])
 	if is_instance_valid(enemy):
 		enemy.queue_free()
 	await get_tree().process_frame

@@ -6,6 +6,8 @@ var _target: Node2D = null
 var _base_position := Vector2.ZERO
 var _shake_tween: Tween = null
 var _flash_rect: ColorRect = null
+var _hitstop_timer: Timer
+var _time_scale_before_hitstop: float = 1.0
 
 
 func _ready() -> void:
@@ -18,6 +20,11 @@ func _ready() -> void:
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_flash_rect)
+	_hitstop_timer = Timer.new()
+	_hitstop_timer.one_shot = true
+	_hitstop_timer.ignore_time_scale = true
+	_hitstop_timer.timeout.connect(_restore_time_scale)
+	add_child(_hitstop_timer)
 
 
 ## 由 Main 在 _ready 里绑定世界根节点（抖动只作用于它）。
@@ -57,3 +64,20 @@ func flash_color(color: Color) -> void:
 	t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_flash_rect.color = Color(color.r, color.g, color.b, GameConfig.FLASH_ALPHA)
 	t.tween_property(_flash_rect, "color:a", 0.0, GameConfig.FLASH_DURATION)
+
+
+## 顿帧：把全局时间_scale 砸到接近 0 再弹回，给重击一个「停一拍」的重量感。
+## Timer 不受暂停或倍率影响；连续顿帧会延长同一计时段，结束时恢复原倍率。
+func hitstop(duration: float = 0.08, scale: float = 0.05) -> void:
+	if duration <= 0.0 or scale <= 0.0 or scale >= 1.0:
+		return
+	if _hitstop_timer.is_stopped():
+		_time_scale_before_hitstop = Engine.time_scale
+	else:
+		duration = maxf(duration, _hitstop_timer.time_left)
+	_hitstop_timer.start(duration)
+	Engine.time_scale = minf(Engine.time_scale, scale)
+
+
+func _restore_time_scale() -> void:
+	Engine.time_scale = _time_scale_before_hitstop

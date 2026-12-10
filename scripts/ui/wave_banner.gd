@@ -9,6 +9,8 @@ const FADE_TIME := 0.4
 
 var headline: Label
 var _banner: Control
+var _top_line: ColorRect
+var _bot_line: ColorRect
 var _tween: Tween
 
 
@@ -29,9 +31,21 @@ func _ready() -> void:
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.02, 0.03, 0.06, 0.62)
+	bg.color = Color(0.025, 0.035, 0.07, 0.78)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(bg)
+
+	_top_line = ColorRect.new()
+	_top_line.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_top_line.offset_bottom = 3.0
+	_top_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(_top_line)
+
+	_bot_line = ColorRect.new()
+	_bot_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bot_line.offset_top = -3.0
+	_bot_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(_bot_line)
 
 	headline = Label.new()
 	headline.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,8 +77,13 @@ func banner_color(wave_index: int) -> Color:
 
 
 func show_wave(wave_index: int) -> void:
+	var col := banner_color(wave_index)
 	headline.text = banner_text(wave_index)
-	headline.add_theme_color_override("font_color", banner_color(wave_index))
+	headline.add_theme_color_override("font_color", col)
+	if _top_line != null:
+		_top_line.color = Color(col.r, col.g, col.b, 0.75)
+	if _bot_line != null:
+		_bot_line.color = Color(col.r, col.g, col.b, 0.75)
 	_banner.position = Vector2(GameConfig.VIEW_SIZE.x, _banner.position.y)
 	_banner.modulate.a = 0.0
 	if _tween != null and _tween.is_valid():

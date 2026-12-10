@@ -41,6 +41,11 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	# 连击计数器：独立节点自己订阅 RunState，只挂一层，不侵入 HUD 主体布局。
+	var combo := ComboCounter.new()
+	combo.name = "ComboCounter"
+	root.add_child(combo)
+
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	panel.custom_minimum_size = Vector2(0, 150)
@@ -49,11 +54,13 @@ func _ready() -> void:
 	# HUD 用半透明底：敌人会从顶部区域压下来，不透明的面板会把它们整个盖住，
 	# 玩家看不到「怪已经在头顶了」。留一点透光度，信息可读同时不丢战场感知。
 	var hud_style := StyleBoxFlat.new()
-	hud_style.bg_color = Color(0.055, 0.065, 0.10, 0.80)
+	hud_style.bg_color = Color(0.045, 0.060, 0.105, 0.86)
 	hud_style.border_width_bottom = 2
-	hud_style.border_color = Color(0.30, 0.55, 0.95, 0.35)
-	hud_style.corner_radius_bottom_left = 14
-	hud_style.corner_radius_bottom_right = 14
+	hud_style.border_color = Color(0.32, 0.62, 1.0, 0.52)
+	hud_style.corner_radius_bottom_left = 16
+	hud_style.corner_radius_bottom_right = 16
+	hud_style.shadow_color = Color(0, 0, 0, 0.35)
+	hud_style.shadow_size = 10
 	panel.add_theme_stylebox_override("panel", hud_style)
 	root.add_child(panel)
 
@@ -71,42 +78,53 @@ func _ready() -> void:
 
 	# 生命条
 	var hp_row := HBoxContainer.new()
-	hp_row.add_theme_constant_override("separation", 10)
+	hp_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(hp_row)
+	hp_row.add_child(UiStyle.make_icon(ArtAssets.icon_heart(), 20.0, Color(0.36, 0.88, 0.54)))
 	var hp_title := Label.new()
 	hp_title.text = "生命"
-	hp_title.custom_minimum_size = Vector2(56, 0)
+	hp_title.custom_minimum_size = Vector2(46, 0)
 	# 深色底上必须显式给亮色，否则继承主题的深色字会看不见
-	hp_title.add_theme_color_override("font_color", Color(0.82, 0.90, 1.0))
+	hp_title.add_theme_color_override("font_color", Color(0.84, 0.92, 1.0))
 	hp_row.add_child(hp_title)
 	_health_bar = ProgressBar.new()
 	_health_bar.show_percentage = false
 	_health_bar.custom_minimum_size = Vector2(0, 22)
 	_health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_health_bar.add_theme_stylebox_override("background", _bar_bg())
-	_health_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.36, 0.86, 0.52)))
+	_health_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.32, 0.88, 0.52)))
+	for pct in [0.25, 0.50, 0.75]:
+		var tick := ColorRect.new()
+		tick.anchor_left = pct
+		tick.anchor_right = pct
+		tick.anchor_top = 0.0
+		tick.anchor_bottom = 1.0
+		tick.offset_right = 1.0
+		tick.color = Color(0.02, 0.04, 0.07, 0.45)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_health_bar.add_child(tick)
 	hp_row.add_child(_health_bar)
 
 	# 经验条
 	var xp_row := HBoxContainer.new()
-	xp_row.add_theme_constant_override("separation", 10)
+	xp_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(xp_row)
 	var xp_title := Label.new()
 	xp_title.text = "经验"
-	xp_title.custom_minimum_size = Vector2(56, 0)
-	xp_title.add_theme_color_override("font_color", Color(0.82, 0.90, 1.0))
+	xp_title.custom_minimum_size = Vector2(74, 0)
+	xp_title.add_theme_color_override("font_color", Color(0.76, 0.86, 0.98))
 	xp_row.add_child(xp_title)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.show_percentage = false
 	_xp_bar.custom_minimum_size = Vector2(0, 14)
 	_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_xp_bar.add_theme_stylebox_override("background", _bar_bg())
-	_xp_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.40, 0.74, 1.0)))
+	_xp_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.38, 0.74, 1.0)))
 	xp_row.add_child(_xp_bar)
 
 	# 信息行
 	var info_row := HBoxContainer.new()
-	info_row.add_theme_constant_override("separation", 18)
+	info_row.add_theme_constant_override("separation", 14)
 	vbox.add_child(info_row)
 	_level_label = Label.new()
 	_level_label.text = "Lv.1"
@@ -122,15 +140,7 @@ func _ready() -> void:
 	_kill_label = Label.new()
 	_kill_label.text = "击杀 0"
 	info_row.add_child(_kill_label)
-	var gold_icon := Panel.new()
-	gold_icon.custom_minimum_size = Vector2(18, 18)
-	gold_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gold_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon_style := StyleBoxFlat.new()
-	icon_style.bg_color = Color(1.0, 0.84, 0.35)
-	icon_style.set_corner_radius_all(9)
-	gold_icon.add_theme_stylebox_override("panel", icon_style)
-	info_row.add_child(gold_icon)
+	info_row.add_child(UiStyle.make_icon(ArtAssets.icon_gold(), 20.0, Color(1.0, 0.84, 0.35)))
 	_gold_label = Label.new()
 	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	info_row.add_child(_gold_label)
@@ -138,6 +148,10 @@ func _ready() -> void:
 	_time_label.text = "00:00"
 	_time_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if ArtAssets.hud_font() != null:
+		_time_label.add_theme_font_override("font", ArtAssets.hud_font())
+		_gold_label.add_theme_font_override("font", ArtAssets.hud_font())
+		_level_label.add_theme_font_override("font", ArtAssets.hud_font())
 	info_row.add_child(_time_label)
 
 	# 波次进度条（本波剩余时间）
@@ -160,9 +174,9 @@ func _ready() -> void:
 	# Boss 血条（Boss 波时显示）
 	_boss_box = VBoxContainer.new()
 	_boss_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_boss_box.offset_left = 60
-	_boss_box.offset_right = -60
-	_boss_box.offset_top = 162
+	_boss_box.offset_left = 120
+	_boss_box.offset_right = -120
+	_boss_box.offset_top = 214
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.add_theme_constant_override("separation", 4)
 	_boss_box.visible = false
@@ -211,12 +225,17 @@ func _ready() -> void:
 
 	# 中部提示
 	_notice = Label.new()
-	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice.position = Vector2(0, 200)
-	_notice.size = Vector2(GameConfig.VIEW_SIZE.x, 60)
+	_notice.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_notice.offset_left = 16.0
+	_notice.offset_right = -16.0
+	_notice.offset_top = 188.0
+	_notice.offset_bottom = 248.0
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_theme_font_size_override("font_size", 40)
-	_notice.modulate = Color(1, 0.9, 0.4, 0)
+	_notice.add_theme_font_size_override("font_size", 36)
+	_notice.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48))
+	_notice.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.95))
+	_notice.add_theme_constant_override("outline_size", 5)
+	_notice.modulate = Color(1, 1, 1, 0)
 	root.add_child(_notice)
 
 	GameEvents.player_health_changed.connect(_on_health_changed)
@@ -240,11 +259,10 @@ func _ready() -> void:
 ## 进度条底色：半透明深槽，让填充色跳出来。
 func _bar_bg() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.0, 0.0, 0.0, 0.55)
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
+	sb.bg_color = Color(0.03, 0.04, 0.07, 0.82)
+	sb.border_color = Color(0.24, 0.34, 0.50, 0.45)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
 	return sb
 
 
@@ -252,10 +270,9 @@ func _bar_bg() -> StyleBoxFlat:
 func _bar_fill(color: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
+	sb.border_color = color.lightened(0.32)
+	sb.border_width_top = 1
+	sb.set_corner_radius_all(6)
 	return sb
 
 
@@ -460,18 +477,15 @@ func _physics_process(delta: float) -> void:
 
 func _setup_bond_ui() -> void:
 	_bond_ui_ready = true
-	var save := get_node_or_null("/root/Save")
-	var character_name: String = ""
-	if save != null and save.get("selected_character") != null:
-		character_name = _character_display_name(save.get("selected_character"))
+	var character_name := RunState.character_name
 	if _level_label != null and character_name != "":
-		_level_label.text = "%s  Lv.1" % character_name
+		_level_label.text = "%s  Lv.%d" % [character_name, RunState.level]
 
 	_bond_box = VBoxContainer.new()
 	_bond_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_bond_box.offset_top = 154
+	_bond_box.offset_top = 156
 	_bond_box.offset_left = 22
-	_bond_box.offset_right = -22
+	_bond_box.offset_right = -240
 	_bond_box.add_theme_constant_override("separation", 2)
 	_bond_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bond_box.visible = false
@@ -481,10 +495,11 @@ func _setup_bond_ui() -> void:
 	_bond_button.text = "羁绊 [B]"
 	_bond_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_bond_button.offset_left = 22
-	_bond_button.offset_bottom = -58
-	_bond_button.offset_top = -96
-	_bond_button.offset_right = 140
+	_bond_button.offset_bottom = -18
+	_bond_button.offset_top = -62
+	_bond_button.offset_right = 148
 	_bond_button.add_theme_font_size_override("font_size", 20)
+	UiStyle.apply_secondary_button(_bond_button, Color(0.36, 0.68, 0.98))
 	_bond_button.pressed.connect(_on_bond_button)
 	add_child(_bond_button)
 

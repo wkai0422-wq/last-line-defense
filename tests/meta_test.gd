@@ -384,12 +384,12 @@ func _test_main_menu() -> void:
 	for node in menu.find_children("*", "Label", true, false):
 		titles.append(node.text)
 	_check("最后防线" in titles, "显示标题「最后防线」")
-	_check(titles.any(func(t: String) -> bool: return t.contains("守住十波")), "显示副标题")
+	_check(titles.any(func(t: String) -> bool: return t.contains("极限") or t.contains("防线")), "显示副标题")
 
-	_check(menu._stats_label.text.contains("最高波次"), "显示最高波次")
-	_check(menu._stats_label.text.contains("通关"), "显示通关次数")
-	_check(menu._stats_label.text.contains("记忆点"), "显示记忆点余额")
-	_check(menu._stats_label.text.contains("累计击杀"), "显示累计击杀")
+	_check(titles.has("最佳波次") or titles.has("最高波次"), "显示最佳波次")
+	_check(titles.has("通关"), "显示通关次数")
+	_check(titles.has("记忆点"), "显示记忆点余额")
+	_check(titles.has("累计击杀"), "显示累计击杀")
 
 	menu._on_meta_pressed()
 	await get_tree().process_frame

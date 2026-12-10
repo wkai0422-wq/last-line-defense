@@ -12,6 +12,9 @@ func _ready() -> void:
 	_test_float_text_crit()
 	_test_banner_text()
 	await _test_hud_wave_bar()
+	await _test_main_menu()
+	await _test_combo_counter()
+	await _test_hitstop()
 
 	print("")
 	print("==== %d passed, %d failed ====" % [_pass, _fail])
@@ -107,3 +110,53 @@ func _test_hud_wave_bar() -> void:
 	spawner.wave_time_left = 3.0
 	hud._process(0.0)
 	_check(hud._wave_bar_fill.bg_color.r > 0.9, "最后 5 秒进度条转红")
+
+
+func _test_main_menu() -> void:
+	print("[主菜单]")
+	var menu := MainMenu.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(menu)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(menu.get_node_or_null("MenuKeyArt") != null or menu.get_node_or_null("ArenaBackground") != null,
+		"主菜单显示背景视觉")
+	_check(menu._preview != null and menu._preview.size.x > 0.0 and menu._preview.size.y >= 250.0,
+		"战斗预览在菜单中拥有稳定布局尺寸")
+	_check(menu._record_values.size() == 5 and menu._start_button.text == "开始游戏",
+		"主菜单显示五项战绩并保留开始入口")
+	var status_bounds := menu._status_label.get_global_rect()
+	_check(status_bounds.position.y >= 0.0 and status_bounds.end.y <= GameConfig.VIEW_SIZE.y,
+		"主菜单状态文字保持在竖屏边界内")
+	menu.queue_free()
+	await get_tree().process_frame
+
+
+func _test_combo_counter() -> void:
+	print("[连击提示]")
+	RunState.start_run()
+	var counter := ComboCounter.new()
+	add_child(counter)
+	await get_tree().process_frame
+	RunState.register_combo()
+	RunState.register_combo()
+	_check(counter.text.contains("2 连击") and counter.modulate.a > 0.9,
+		"连击达到阈值时显示计数")
+	RunState.tick_combo(GameConfig.COMBO_WINDOW)
+	RunState.register_combo()
+	RunState.register_combo()
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	_check(counter.text.contains("2 连击") and counter.modulate.a > 0.9,
+		"新连击打断旧淡出后仍保持可见")
+	counter.queue_free()
+	await get_tree().process_frame
+
+
+func _test_hitstop() -> void:
+	print("[顿帧恢复]")
+	var previous := Engine.time_scale
+	ScreenFx.hitstop(0.05, 0.20)
+	ScreenFx.hitstop(0.05, 0.10)
+	_check(is_equal_approx(Engine.time_scale, 0.10), "重叠顿帧保留更强的时间倍率")
+	await get_tree().create_timer(0.15, true, false, true).timeout
+	_check(is_equal_approx(Engine.time_scale, previous), "顿帧计时结束后恢复原倍率")

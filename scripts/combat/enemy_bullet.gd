@@ -43,12 +43,19 @@ func _check_player_hit() -> void:
 
 
 func _draw() -> void:
-	var core := Color(0.72, 0.42, 0.95)
-	draw_circle(Vector2.ZERO, HIT_RADIUS + 4.0, Color(core.r, core.g, core.b, 0.22))
-	draw_circle(Vector2.ZERO, HIT_RADIUS, core)
-	draw_circle(Vector2.ZERO, HIT_RADIUS * 0.5, Color(1, 1, 1, 0.85))
-	# 旋转尖刺，和玩家子弹一眼区分
-	for i in 3:
-		var a := _spin + TAU * float(i) / 3.0
-		draw_line(Vector2.ZERO, Vector2.RIGHT.rotated(a) * (HIT_RADIUS + 5.0),
-			Color(core.r, core.g, core.b, 0.75), 2.0)
+	var core := Color(0.76, 0.44, 0.98)
+	draw_circle(Vector2.ZERO, HIT_RADIUS + 5.0, Color(core.r, core.g, core.b, 0.24))
+	var orb_tex := ArtAssets.vfx_proj_orb()
+	if orb_tex != null:
+		var sz := HIT_RADIUS * 3.1
+		draw_set_transform(Vector2.ZERO, _spin, Vector2.ONE)
+		draw_texture_rect(orb_tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_circle(Vector2.ZERO, HIT_RADIUS, core)
+		draw_circle(Vector2.ZERO, HIT_RADIUS * 0.5, Color(1, 1, 1, 0.85))
+		# 旋转尖刺，和玩家子弹一眼区分
+		for i in 3:
+			var a := _spin + TAU * float(i) / 3.0
+			draw_line(Vector2.ZERO, Vector2.RIGHT.rotated(a) * (HIT_RADIUS + 5.0),
+				Color(core.r, core.g, core.b, 0.75), 2.0)

@@ -5,21 +5,27 @@ extends Node
 var _pass := 0
 var _fail := 0
 var _spawner: EnemySpawner
+var _player: Player
+var _world: Node2D
 
 
 func _ready() -> void:
-	var world := Node2D.new()
-	add_child(world)
-	var player: Node2D = load("res://scenes/actors/player.tscn").instantiate()
-	world.add_child(player)
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+	_player = load("res://scenes/actors/player.tscn").instantiate() as Player
+	_world.add_child(_player)
 	_spawner = EnemySpawner.new()
-	world.add_child(_spawner)
+	_world.add_child(_spawner)
 	_spawner.set_process(false)
 	RunState.start_run()
 	await get_tree().process_frame
 
+	await _test_affixes()
 	await _test_elite()
 	await _test_boss_death()
+	_world.queue_free()
+	await get_tree().process_frame
 
 	print("")
 	print("==== %d passed, %d failed ====" % [_pass, _fail])
@@ -42,6 +48,59 @@ func _find_enemy(kind: int) -> Enemy:
 	return null
 
 
+func _test_affixes() -> void:
+	print("[精英词缀]")
+	var plain := Enemy.new()
+	plain.setup(100.0, 100.0, 10.0, 1, 1, Enemy.Kind.ELITE,
+		EnemyKindDef.Archetype.GRUNT, Enemy.Affix.NONE)
+	var hasty := Enemy.new()
+	hasty.setup(100.0, 100.0, 10.0, 1, 1, Enemy.Kind.ELITE,
+		EnemyKindDef.Archetype.GRUNT, Enemy.Affix.HASTY)
+	_check(is_equal_approx(hasty.speed, plain.speed * Enemy.AFFIX_SPEED_MULT),
+		"迅捷词缀提高精英移速")
+	_check(hasty.display_name() == "迅捷精英" and hasty.affix_notice().contains("移速"),
+		"迅捷词缀显示名称与战斗提示")
+
+	var hardened := Enemy.new()
+	hardened.setup(100.0, 100.0, 10.0, 1, 1, Enemy.Kind.ELITE,
+		EnemyKindDef.Archetype.GRUNT, Enemy.Affix.HARDENED)
+	var before := hardened.health
+	hardened.take_damage(10.0)
+	var expected_damage := 10.0 * (1.0 - hardened.armor)
+	_check(hardened.armor >= Enemy.AFFIX_ARMOR and is_equal_approx(before - hardened.health, expected_damage),
+		"坚甲词缀将伤害降低 22%")
+
+	var vampiric := Enemy.new()
+	vampiric.setup(100.0, 100.0, 10.0, 1, 1, Enemy.Kind.ELITE,
+		EnemyKindDef.Archetype.GRUNT, Enemy.Affix.VAMPIRIC)
+	_world.add_child(vampiric)
+	vampiric.position = _player.position
+	vampiric.take_damage(50.0)
+	before = vampiric.health
+	vampiric._check_player_contact()
+	_check(vampiric.health > before, "嗜血词缀接触防线时恢复生命")
+	vampiric.queue_free()
+	_player.reset()
+
+	var splitter := Enemy.new()
+	splitter.setup(100.0, 100.0, 10.0, 1, 1, Enemy.Kind.ELITE,
+		EnemyKindDef.Archetype.GRUNT, Enemy.Affix.SPLITTING)
+	_world.add_child(splitter)
+	splitter.add_to_group("enemies")
+	var kills_before := RunState.kills
+	splitter.take_damage(200.0)
+	await get_tree().process_frame
+	var children := get_tree().get_nodes_in_group("enemies")
+	_check(children.size() == Enemy.AFFIX_SPLIT_COUNT, "分裂词缀死亡后生成两只无奖励杂兵")
+	_check(RunState.kills == kills_before + 1, "单次击杀只增加一次击杀计数")
+	for child in children:
+		child.queue_free()
+	await get_tree().process_frame
+	plain.free()
+	hasty.free()
+	hardened.free()
+
+
 func _test_elite() -> void:
 	print("[第 5 波精英]")
 	_spawner.reset()
@@ -61,16 +120,18 @@ func _test_elite() -> void:
 	var elite_wave_dmg := GameConfig.ENEMY_BASE_DAMAGE + (GameConfig.ELITE_WAVE - 1) * GameConfig.ENEMY_DAMAGE_GROWTH
 	_check(elite.max_health > elite_wave_hp * 2.0,
 		"精英血量 %.0f 明显高于本波普通怪 %.0f" % [elite.max_health, elite_wave_hp])
-	_check(is_equal_approx(elite.speed, elite_wave_speed * GameConfig.ELITE_SPEED_MULT),
+	var affix_speed_mult := Enemy.AFFIX_SPEED_MULT if elite.affix == Enemy.Affix.HASTY else 1.0
+	_check(is_equal_approx(elite.speed, elite_wave_speed * GameConfig.ELITE_SPEED_MULT * affix_speed_mult),
 		"精英移速 = 本波速度 %.1f × %.1f = %.1f（实得 %.1f）" % [
 			elite_wave_speed, GameConfig.ELITE_SPEED_MULT,
-			elite_wave_speed * GameConfig.ELITE_SPEED_MULT, elite.speed])
+		elite_wave_speed * GameConfig.ELITE_SPEED_MULT * affix_speed_mult, elite.speed])
 	_check(is_equal_approx(elite.touch_damage, elite_wave_dmg * GameConfig.ELITE_DAMAGE_MULT),
 		"精英接触伤害 = 本波伤害 %.1f × %.1f（实得 %.1f）" % [
 			elite_wave_dmg, GameConfig.ELITE_DAMAGE_MULT, elite.touch_damage])
 	_check(absf(elite.body_radius - 26.0 * GameConfig.ELITE_SIZE_MULT) < 0.01,
 		"精英体型 %.1f（普通 26）" % elite.body_radius)
-	_check(elite.display_name() == "精英", "显示名称为精英")
+	_check(elite.affix != Enemy.Affix.NONE and elite.display_name().ends_with("精英"),
+		"精英获得词缀名称 %s" % elite.display_name())
 	elite.take_damage(elite.max_health + 1.0)
 	await get_tree().process_frame
 	# 金币掉落物需要时间飞向玩家，这里检查确实产生了掉落物

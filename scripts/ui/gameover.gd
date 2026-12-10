@@ -41,7 +41,7 @@ func _build_ui() -> void:
 	add_child(root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
+	dim.color = Color(0.01, 0.015, 0.03, 0.80)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 
@@ -50,26 +50,36 @@ func _build_ui() -> void:
 	root.add_child(center)
 
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(560, 0)
+	_panel.custom_minimum_size = Vector2(580, 0)
 	_panel.add_theme_stylebox_override("panel", _box_style())
 	center.add_child(_panel)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 32)
-	margin.add_theme_constant_override("margin_right", 32)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", 36)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	_panel.add_child(margin)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
+	box.add_theme_constant_override("separation", 14)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(box)
+
+	var crest := ArtAssets.ui_crest()
+	if crest != null:
+		var crest_rect := TextureRect.new()
+		crest_rect.texture = crest
+		crest_rect.custom_minimum_size = Vector2(64, 64)
+		crest_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crest_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(crest_rect)
 
 	_title = Label.new()
 	_title.text = "防线失守"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 52)
+	_title.add_theme_font_size_override("font_size", 48)
 	_title.add_theme_color_override("font_color", Color(1.0, 0.42, 0.38))
 	box.add_child(_title)
 
@@ -77,27 +87,29 @@ func _build_ui() -> void:
 	_subtitle.text = ""
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle.add_theme_font_size_override("font_size", 28)
-	_subtitle.add_theme_color_override("font_color", Color(0.82, 0.86, 0.94))
+	_subtitle.add_theme_font_size_override("font_size", 26)
+	_subtitle.add_theme_color_override("font_color", Color(0.84, 0.89, 0.96))
 	box.add_child(_subtitle)
+
+	box.add_child(UiStyle.make_divider())
 
 	_stats_label = Label.new()
 	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stats_label.add_theme_font_size_override("font_size", 26)
+	_stats_label.add_theme_font_size_override("font_size", 24)
 	box.add_child(_stats_label)
 
 	_record_label = Label.new()
 	_record_label.text = ""
 	_record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_record_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_record_label.add_theme_font_size_override("font_size", 26)
+	_record_label.add_theme_font_size_override("font_size", 24)
 	_record_label.add_theme_color_override("font_color", Color(0.98, 0.82, 0.42))
 	box.add_child(_record_label)
 
 	_points_label = Label.new()
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_points_label.add_theme_font_size_override("font_size", 26)
+	_points_label.add_theme_font_size_override("font_size", 25)
 	_points_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 	box.add_child(_points_label)
 
@@ -105,14 +117,15 @@ func _build_ui() -> void:
 	_hint_label.text = ""
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint_label.add_theme_font_size_override("font_size", 24)
-	_hint_label.add_theme_color_override("font_color", Color(0.72, 0.90, 0.72))
+	_hint_label.add_theme_font_size_override("font_size", 22)
+	_hint_label.add_theme_color_override("font_color", Color(0.62, 0.92, 0.68))
 	box.add_child(_hint_label)
 
 	_detail_button = Button.new()
 	_detail_button.text = "本局详情 ▸"
-	_detail_button.custom_minimum_size = Vector2(0, 60)
-	_detail_button.add_theme_font_size_override("font_size", 24)
+	_detail_button.custom_minimum_size = Vector2(0, 54)
+	_detail_button.add_theme_font_size_override("font_size", 22)
+	UiStyle.apply_secondary_button(_detail_button)
 	_detail_button.pressed.connect(_on_detail_pressed)
 	box.add_child(_detail_button)
 
@@ -123,24 +136,33 @@ func _build_ui() -> void:
 
 	var restart := Button.new()
 	restart.text = "再来一局"
-	restart.custom_minimum_size = Vector2(0, 96)
-	restart.add_theme_font_size_override("font_size", 34)
+	restart.custom_minimum_size = Vector2(0, 86)
+	restart.add_theme_font_size_override("font_size", 32)
+	UiStyle.apply_primary_button(restart)
 	restart.pressed.connect(_on_restart_pressed)
 	box.add_child(restart)
 
+	var secondary := HBoxContainer.new()
+	secondary.add_theme_constant_override("separation", 12)
+	box.add_child(secondary)
+
 	var swap := Button.new()
 	swap.text = "换角色"
-	swap.custom_minimum_size = Vector2(0, 72)
-	swap.add_theme_font_size_override("font_size", 26)
+	swap.custom_minimum_size = Vector2(0, 66)
+	swap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	swap.add_theme_font_size_override("font_size", 24)
+	UiStyle.apply_secondary_button(swap)
 	swap.pressed.connect(func() -> void: change_character_requested.emit())
-	box.add_child(swap)
+	secondary.add_child(swap)
 
 	var menu := Button.new()
 	menu.text = "返回主菜单"
-	menu.custom_minimum_size = Vector2(0, 72)
-	menu.add_theme_font_size_override("font_size", 26)
+	menu.custom_minimum_size = Vector2(0, 66)
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.add_theme_font_size_override("font_size", 24)
+	UiStyle.apply_secondary_button(menu)
 	menu.pressed.connect(func() -> void: menu_requested.emit())
-	box.add_child(menu)
+	secondary.add_child(menu)
 
 
 func show_result(kills: int, survival_time: float, level: int, won: bool = false, wave: int = 0) -> void:
@@ -317,9 +339,4 @@ func _on_run_settled(points_earned: int, previous_best: int, wave: int, _won: bo
 
 
 func _box_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.10, 0.14, 0.98)
-	style.border_color = Color(0.35, 0.40, 0.52)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(20)
-	return style
+	return UiStyle.panel_box(Color(0.055, 0.072, 0.122, 0.98), Color(0.32, 0.48, 0.72, 0.85), 20, 3, 20, 20)

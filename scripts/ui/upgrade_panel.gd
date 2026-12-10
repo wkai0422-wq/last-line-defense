@@ -141,8 +141,6 @@ func _make_skill_view(skill: SkillData) -> CardView:
 	v.footer = "%s · Lv.%d/%d" % [skill.category_name(), v.level, skill.max_level]
 	v.progress = v.level
 	v.progress_max = skill.max_level
-	if String(skill.negative_effect) != "":
-		v.desc += "\n代价：" + String(skill.negative_effect)
 	return v
 
 
@@ -168,15 +166,15 @@ func _build_ui() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.06, 0.82)
+	dim.color = Color(0.015, 0.022, 0.048, 0.88)
 	_root.add_child(dim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 40)
-	margin.add_theme_constant_override("margin_right", 40)
-	margin.add_theme_constant_override("margin_top", 200)
-	margin.add_theme_constant_override("margin_bottom", 120)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 180)
+	margin.add_theme_constant_override("margin_bottom", 80)
 	_root.add_child(margin)
 
 	# 卡片内容会随技能等级文本变长，包一层滚动容器防止被裁掉。
@@ -186,15 +184,23 @@ func _build_ui() -> void:
 	margin.add_child(scroll)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 22)
+	vbox.add_theme_constant_override("separation", 18)
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(vbox)
 
 	var title := Label.new()
 	title.text = _title_text
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 	vbox.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "点击选择一项立即生效"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 20)
+	hint.add_theme_color_override("font_color", Color(0.62, 0.72, 0.86))
+	vbox.add_child(hint)
 
 	for i in _views.size():
 		var slot := _make_card_slot(_views[i])
@@ -205,7 +211,7 @@ func _build_ui() -> void:
 ## 一张卡片的容器：外层 Control 交给 VBox 排版，内层按钮自由上浮。
 func _make_card_slot(card: CardView) -> Control:
 	var slot := Control.new()
-	slot.custom_minimum_size = Vector2(0, 170)
+	slot.custom_minimum_size = Vector2(0, 186)
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var btn := Button.new()
@@ -218,7 +224,7 @@ func _make_card_slot(card: CardView) -> Control:
 
 	var strip := ColorRect.new()
 	strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	strip.offset_bottom = 8
+	strip.offset_bottom = 6
 	strip.color = card.color
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(strip)
@@ -228,11 +234,16 @@ func _make_card_slot(card: CardView) -> Control:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.offset_left = 24
 	box.offset_right = -24
-	box.offset_top = 18
+	box.offset_top = 16
 	box.offset_bottom = -14
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 6)
 	btn.add_child(box)
+
+	var head_row := HBoxContainer.new()
+	head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_row.add_theme_constant_override("separation", 10)
+	box.add_child(head_row)
 
 	var head := Label.new()
 	var tag := "技能" if card.is_skill else "强化"
@@ -242,14 +253,17 @@ func _make_card_slot(card: CardView) -> Control:
 		head.text = card.title
 	else:
 		head.text = "%s  [%s·%s]" % [card.title, tag, _rarity_name(card.rarity)]
-	head.add_theme_font_size_override("font_size", 34)
-	head.add_theme_color_override("font_color", card.color)
-	box.add_child(head)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_theme_font_size_override("font_size", 32)
+	head.add_theme_color_override("font_color", card.color.lightened(0.12))
+	head_row.add_child(head)
+
+	head_row.add_child(UiStyle.make_pill("%s · %s" % [tag, _rarity_name(card.rarity)], card.color, 17))
 
 	if card.tactic_tag != "":
 		var tactic := Label.new()
 		tactic.text = "［%s］" % card.tactic_tag
-		tactic.add_theme_font_size_override("font_size", 26)
+		tactic.add_theme_font_size_override("font_size", 24)
 		tactic.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
 		box.add_child(tactic)
 
@@ -320,12 +334,7 @@ func _play_card_entrance(btn: Button, index: int) -> void:
 
 
 func _card_style(card_color: Color, tint: float) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	var c := card_color
-	sb.bg_color = Color(c.r * 0.18 * tint, c.g * 0.18 * tint, c.b * 0.22 * tint, 0.96)
-	sb.border_color = c.lerp(Color.WHITE, clampf((tint - 1.0) * 0.45, 0.0, 0.35))
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(16)
+	var sb := UiStyle.card_style(card_color, 2 if tint <= 1.0 else 3, tint, 16)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 20
 	sb.content_margin_top = 14

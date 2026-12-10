@@ -10,6 +10,6 @@ description = "寒冰凝成的王冠，冻结一切。"
 rarity = 2
 price = 40
 kind = 1
-tags = PackedStringArray("frost")
+tags = PackedStringArray("ice")
 bonus_slow = 0.05
 bonus_damage_mult = 0.1

@@ -76,14 +76,19 @@ func _draw() -> void:
 	var pulse := 1.0 + sin(_bob) * 0.12
 	draw_circle(Vector2.ZERO, 22.0 * pulse, Color(color.r, color.g, color.b, 0.22))
 	draw_arc(Vector2.ZERO, 22.0 * pulse, 0.0, TAU, 24, Color(color.r, color.g, color.b, 0.85), 2.0)
-	# 内层菱形，与圆形的金币区分开。
-	var r := 12.0
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, -r), Vector2(r, 0), Vector2(0, r), Vector2(-r, 0),
-	]), color)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, -r * 0.45), Vector2(r * 0.45, 0), Vector2(0, r * 0.45), Vector2(-r * 0.45, 0),
-	]), Color(1, 1, 1, 0.9))
+	var tex := ArtAssets.pickup_relic()
+	if tex != null:
+		var sz := 38.0 * pulse
+		draw_texture_rect(tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false)
+	else:
+		# 内层菱形，与圆形的金币区分开。
+		var r := 12.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0, -r), Vector2(r, 0), Vector2(0, r), Vector2(-r, 0),
+		]), color)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0, -r * 0.45), Vector2(r * 0.45, 0), Vector2(0, r * 0.45), Vector2(-r * 0.45, 0),
+		]), Color(1, 1, 1, 0.9))
 	# 即将消失时闪烁提示。
 	if _age > LIFETIME - 3.0 and fmod(_age, 0.3) < 0.15:
 		draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 24, Color(1, 1, 1, 0.6), 2.0)

@@ -112,15 +112,15 @@ func _build_ui(is_final: bool) -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.06, 0.88)
+	dim.color = Color(0.015, 0.022, 0.048, 0.90)
 	_root.add_child(dim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 32)
-	margin.add_theme_constant_override("margin_right", 32)
-	margin.add_theme_constant_override("margin_top", 168)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 162)
+	margin.add_theme_constant_override("margin_bottom", 34)
 	_root.add_child(margin)
 
 	var scroll := ScrollContainer.new()
@@ -130,26 +130,32 @@ func _build_ui(is_final: bool) -> void:
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 12)
 	scroll.add_child(vbox)
 
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
 	vbox.add_child(head)
 
 	var title := Label.new()
 	title.text = "军需商店"
-	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_font_size_override("font_size", 40)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 
+	head.add_child(UiStyle.make_icon(ArtAssets.icon_gold(), 26.0, Color(1.0, 0.84, 0.35)))
 	_gold_label = Label.new()
 	_gold_label.text = "金币 %d" % RunState.gold
-	_gold_label.add_theme_font_size_override("font_size", 34)
+	_gold_label.add_theme_font_size_override("font_size", 32)
+	if ArtAssets.hud_font() != null:
+		_gold_label.add_theme_font_override("font", ArtAssets.hud_font())
 	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	head.add_child(_gold_label)
 	if _shown_gold >= 0 and _shown_gold != RunState.gold:
 		call_deferred("_bounce_gold")
 	_shown_gold = RunState.gold
+
+	vbox.add_child(UiStyle.make_divider())
 
 	# 装备槽
 	vbox.add_child(_section_label("装备槽（%d/%d）" % [_equipped_count(), GameConfig.EQUIP_SLOT_COUNT]))
@@ -182,38 +188,42 @@ func _build_ui(is_final: bool) -> void:
 
 	var heal := Button.new()
 	heal.text = "回血 %d%%（%d 金）" % [int(round(GameConfig.SHOP_HEAL_RATIO * 100.0)), GameConfig.SHOP_HEAL_PRICE]
-	heal.custom_minimum_size = Vector2(0, 84)
+	heal.custom_minimum_size = Vector2(0, 78)
 	heal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heal.add_theme_font_size_override("font_size", 26)
+	heal.add_theme_font_size_override("font_size", 24)
 	var p := get_tree().get_first_node_in_group("player")
 	var full_hp: bool = p != null and p.health >= p.max_health - 0.01
 	heal.disabled = RunState.gold < GameConfig.SHOP_HEAL_PRICE or full_hp
+	UiStyle.apply_secondary_button(heal, Color(0.32, 0.78, 0.52))
 	heal.pressed.connect(_on_heal)
 	actions.add_child(heal)
 
 	var refresh := Button.new()
 	refresh.text = "刷新（%d 金）" % _refresh_cost
-	refresh.custom_minimum_size = Vector2(0, 84)
+	refresh.custom_minimum_size = Vector2(0, 78)
 	refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	refresh.add_theme_font_size_override("font_size", 26)
+	refresh.add_theme_font_size_override("font_size", 24)
 	refresh.disabled = RunState.gold < _refresh_cost
+	UiStyle.apply_secondary_button(refresh, Color(0.38, 0.66, 0.96))
 	refresh.pressed.connect(_on_refresh)
 	actions.add_child(refresh)
 
 	if _pending_item != null:
 		var sell := Button.new()
 		sell.text = "出售 +%d 金" % _sell_value(_pending_item)
-		sell.custom_minimum_size = Vector2(0, 84)
+		sell.custom_minimum_size = Vector2(0, 78)
 		sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sell.add_theme_font_size_override("font_size", 26)
+		sell.add_theme_font_size_override("font_size", 24)
+		UiStyle.apply_secondary_button(sell, Color(0.95, 0.76, 0.32))
 		sell.pressed.connect(_on_sell_pending)
 		actions.add_child(sell)
 
 		var cancel := Button.new()
 		cancel.text = "取消"
-		cancel.custom_minimum_size = Vector2(0, 84)
+		cancel.custom_minimum_size = Vector2(0, 78)
 		cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cancel.add_theme_font_size_override("font_size", 26)
+		cancel.add_theme_font_size_override("font_size", 24)
+		UiStyle.apply_secondary_button(cancel, Color(0.55, 0.62, 0.74))
 		cancel.pressed.connect(func() -> void:
 			_pending_item = null
 			_build_ui(_is_final))
@@ -224,17 +234,19 @@ func _build_ui(is_final: bool) -> void:
 	train.text = "强化 +%d%% 伤害（%d 金，已强化 %d 次）" % [
 		int(round(GameConfig.TRAIN_DAMAGE_STEP * 100.0)), _train_cost(), RunState.upgrade_stacks(&"_train")
 	]
-	train.custom_minimum_size = Vector2(0, 84)
+	train.custom_minimum_size = Vector2(0, 76)
 	train.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	train.add_theme_font_size_override("font_size", 26)
+	train.add_theme_font_size_override("font_size", 24)
 	train.disabled = RunState.gold < _train_cost()
+	UiStyle.apply_secondary_button(train, Color(0.88, 0.52, 0.36))
 	train.pressed.connect(_on_train)
 	vbox.add_child(train)
 
 	var go := Button.new()
 	go.text = "进入结算" if is_final else "继续战斗"
-	go.custom_minimum_size = Vector2(0, 92)
+	go.custom_minimum_size = Vector2(0, 88)
 	go.add_theme_font_size_override("font_size", 32)
+	UiStyle.apply_primary_button(go)
 	go.pressed.connect(_on_continue.bind(is_final))
 	vbox.add_child(go)
 
@@ -338,8 +350,9 @@ func _build_guided_ui() -> void:
 
 	var go := Button.new()
 	go.text = "进入第 %d 波" % maxi(2, _wave + 1)
-	go.custom_minimum_size = Vector2(0, 96)
+	go.custom_minimum_size = Vector2(0, 92)
 	go.add_theme_font_size_override("font_size", 34)
+	UiStyle.apply_primary_button(go)
 	go.pressed.connect(_on_continue.bind(_is_final))
 	vbox.add_child(go)
 
@@ -486,24 +499,22 @@ func _sell_value(item: EquipItem) -> int:
 
 func _make_slot_button(index: int) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 92)
+	btn.custom_minimum_size = Vector2(0, 88)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.add_theme_font_size_override("font_size", 20)
+	btn.add_theme_font_size_override("font_size", 19)
 	var item: EquipItem = RunState.equip_slots[index]
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(12)
-	sb.set_border_width_all(2)
+	var sb: StyleBoxFlat
 	if item == null:
-		btn.text = "空"
-		sb.bg_color = Color(0.10, 0.12, 0.17, 0.95)
-		sb.border_color = Color(0.28, 0.32, 0.40)
+		btn.text = "空槽 %d" % (index + 1)
+		sb = UiStyle.card_style(Color(0.28, 0.34, 0.45), 1, 0.7, 12)
+		btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.52, 0.62))
 		btn.disabled = true
 	else:
 		var c := item.rarity_color()
-		btn.text = item.display_name
-		sb.bg_color = Color(c.r * 0.18, c.g * 0.18, c.b * 0.24, 0.96)
-		sb.border_color = c
-		sb.set_border_width_all(4)
+		btn.text = "%s\n[%s]" % [item.display_name, item.rarity_name()]
+		sb = UiStyle.card_style(c, 3, 1.0, 12)
+		btn.add_theme_color_override("font_color", c.lightened(0.2))
+		btn.add_theme_color_override("font_disabled_color", c.lightened(0.15))
 		btn.disabled = _pending_item == null
 		btn.pressed.connect(_on_slot_pressed.bind(index))
 	btn.add_theme_stylebox_override("normal", sb)
@@ -516,49 +527,67 @@ func _make_slot_button(index: int) -> Button:
 
 func _make_offer_button(item: EquipItem) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 100)
+	btn.custom_minimum_size = Vector2(0, 122)
 	btn.add_theme_font_size_override("font_size", 24)
 	var c := item.rarity_color()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(c.r * 0.16, c.g * 0.16, c.b * 0.22, 0.96)
-	sb.border_color = c
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		btn.add_theme_stylebox_override(state, sb)
+	var affordable: bool = RunState.gold >= item.price
+	var sb := UiStyle.card_style(c, 2, 1.0, 14)
+	var sb_hover := UiStyle.card_style(c, 3, 1.2, 14)
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", sb_hover)
+	btn.add_theme_stylebox_override("pressed", sb_hover)
+	btn.add_theme_stylebox_override("focus", sb_hover)
+	btn.add_theme_stylebox_override("disabled", sb)
+
+	var strip := ColorRect.new()
+	strip.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	strip.offset_right = 6
+	strip.color = c
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(strip)
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.offset_left = 18
+	box.offset_left = 20
 	box.offset_right = -18
 	box.offset_top = 10
 	box.offset_bottom = -10
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 4)
 	btn.add_child(box)
 
+	var head_row := HBoxContainer.new()
+	head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_row.add_theme_constant_override("separation", 8)
+	box.add_child(head_row)
+
 	var line := Label.new()
-	line.text = "%s  [%s]   %d 金" % [item.display_name, item.rarity_name(), item.price]
-	line.add_theme_font_size_override("font_size", 26)
-	line.add_theme_color_override("font_color", c)
-	box.add_child(line)
+	line.text = "%s  [%s]" % [item.display_name, item.rarity_name()]
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_theme_font_size_override("font_size", 25)
+	line.add_theme_color_override("font_color", c.lightened(0.15))
+	head_row.add_child(line)
+
+	head_row.add_child(UiStyle.make_pill("%d 金" % item.price,
+		Color(1.0, 0.82, 0.32) if affordable else Color(0.85, 0.42, 0.40), 19))
 
 	var affix := Label.new()
 	affix.text = item.summary()
 	affix.add_theme_font_size_override("font_size", 21)
+	affix.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
 	affix.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(affix)
 
-	var affordable: bool = RunState.gold >= item.price
 	var tag := Label.new()
-	tag.text = "可购买" if affordable else "买不起"
-	tag.add_theme_font_size_override("font_size", 19)
+	tag.text = "点击购买" if affordable else "金币不足（还差 %d 金）" % maxi(0, item.price - RunState.gold)
+	tag.add_theme_font_size_override("font_size", 18)
 	tag.add_theme_color_override("font_color",
-		Color(0.55, 0.92, 0.60) if affordable else Color(0.85, 0.45, 0.42))
+		Color(0.55, 0.92, 0.62) if affordable else Color(0.88, 0.48, 0.45))
 	box.add_child(tag)
 
 	btn.disabled = not affordable
-	btn.modulate.a = 1.0 if affordable else 0.55
+	btn.modulate.a = 1.0 if affordable else 0.58
 	btn.pressed.connect(_on_buy.bind(item))
 	return btn
 

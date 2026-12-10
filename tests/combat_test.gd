@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_reduction()
 	_test_pierce_and_multishot()
 	_test_fire_range_and_projectile_speed()
+	_test_combo_progression()
 	await _test_pickup_radius()
 
 	print("")
@@ -139,6 +140,24 @@ func _test_fire_range_and_projectile_speed() -> void:
 	if bullet != null:
 		bullet.queue_free()
 	target.queue_free()
+
+
+func _test_combo_progression() -> void:
+	print("[连击倍率]")
+	RunState.start_run()
+	for i in 4:
+		RunState.register_combo()
+	_check(RunState.combo == 4 and is_equal_approx(RunState.combo_damage_mult(), 1.0),
+		"前 4 连击不额外加伤")
+	RunState.register_combo()
+	_check(is_equal_approx(RunState.combo_damage_mult(), 1.1), "第 5 连击增加 10% 伤害")
+	for i in 20:
+		RunState.register_combo()
+	_check(RunState.combo == 25 and is_equal_approx(RunState.combo_damage_mult(), 1.5),
+		"25 连击达到 50% 加伤上限")
+	RunState.tick_combo(GameConfig.COMBO_WINDOW)
+	_check(RunState.combo == 0 and is_equal_approx(RunState.combo_damage_mult(), 1.0),
+		"连击窗口结束后倍率复位")
 
 
 func _test_pickup_radius() -> void:

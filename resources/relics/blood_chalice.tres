@@ -10,6 +10,6 @@ description = "饮下敌人的生命，转化为自身。"
 rarity = 1
 price = 25
 kind = 1
-tags = PackedStringArray("blood")
+tags = PackedStringArray("berserk")
 bonus_lifesteal = 0.01
 bonus_regen = 0.4

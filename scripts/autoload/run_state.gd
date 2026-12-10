@@ -5,6 +5,7 @@ extends Node
 signal xp_changed(current: int, required: int, level: int)
 signal level_up(level: int)
 signal stat_changed
+signal combo_changed
 signal gold_changed(current: int)
 
 var level: int = 1
@@ -140,6 +141,10 @@ var guided_demo_deadline: float = 0.0
 ## 战果提示是否已经出现过（只提示一次，避免连续浮字遮住战场）。
 var guided_demo_shown: bool = false
 
+## 连击：短时间内连续击杀积攒，提供递增伤害加成。断连（超时或重开）归零。
+var combo: int = 0
+var combo_timer: float = 0.0
+
 
 func start_run() -> void:
 	level = 1
@@ -147,6 +152,8 @@ func start_run() -> void:
 	xp_required = GameConfig.XP_BASE_TO_LEVEL
 	survival_time = 0.0
 	kills = 0
+	combo = 0
+	combo_timer = 0.0
 	is_run_active = true
 	damage_mult = 1.0
 	fire_rate_mult = 1.0
@@ -186,6 +193,7 @@ func start_run() -> void:
 	_reset_talent_and_bond()
 	xp_changed.emit(xp, xp_required, level)
 	stat_changed.emit()
+	combo_changed.emit()
 	gold_changed.emit(gold)
 
 
@@ -227,6 +235,30 @@ func add_xp(amount: int) -> void:
 
 func register_kill() -> void:
 	kills += 1
+
+
+## 连击：击杀刷新连击窗口，连击越高伤害加成越高（封顶）。
+func register_combo() -> void:
+	combo += 1
+	combo_timer = GameConfig.COMBO_WINDOW
+	combo_changed.emit()
+
+
+## 连击窗口倒计时；归零就断连。由 Main 每帧驱动。
+func tick_combo(delta: float) -> void:
+	if combo <= 0:
+		return
+	combo_timer -= delta
+	if combo_timer <= 0.0:
+		combo = 0
+		combo_timer = 0.0
+		combo_changed.emit()
+
+
+## 连击伤害加成：每 5 连击 +10%，封顶 +50%。
+func combo_damage_mult() -> float:
+	var bonus_steps := floori(float(maxi(combo, 0)) / 5.0)
+	return 1.0 + minf(float(bonus_steps) * 0.10, 0.50)
 
 
 func add_gold(amount: int) -> void:
@@ -332,6 +364,8 @@ func _reset_talent_and_bond() -> void:
 	bond_armor_pen = 0.0
 	bond_gold_mult = 0.0
 	bond_chain = 0
+	bond_ricochet = 0
+	bond_spread = 0.0
 
 
 ## 把收集品 / 羁绊的 bonus 字典写入 bond_* 层，键名对应 RelicData 的 bonus_* 字段。

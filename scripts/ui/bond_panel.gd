@@ -54,26 +54,27 @@ func _build_ui(bonds: Node, relics: Node) -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.06, 0.92)
+	dim.color = Color(0.015, 0.022, 0.048, 0.92)
 	_root.add_child(dim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 32)
-	margin.add_theme_constant_override("margin_right", 32)
-	margin.add_theme_constant_override("margin_top", 56)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 48)
+	margin.add_theme_constant_override("margin_bottom", 34)
 	_root.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
+	column.add_theme_constant_override("separation", 14)
 	margin.add_child(column)
 
 	var title := Label.new()
 	title.text = "羁绊与道具"
-	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_font_size_override("font_size", 42)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(title)
+	column.add_child(UiStyle.make_divider())
 
 	# 顶部：已收集道具
 	column.add_child(_section_label("已收集道具"))
@@ -95,8 +96,9 @@ func _build_ui(bonds: Node, relics: Node) -> void:
 
 	var back := Button.new()
 	back.text = "返回"
-	back.custom_minimum_size = Vector2(0, 92)
-	back.add_theme_font_size_override("font_size", 32)
+	back.custom_minimum_size = Vector2(0, 84)
+	back.add_theme_font_size_override("font_size", 30)
+	UiStyle.apply_secondary_button(back)
 	back.pressed.connect(close)
 	column.add_child(back)
 
@@ -215,12 +217,7 @@ func _tier_pip(lit: bool, color: Color) -> Panel:
 
 
 func _bond_style(active: bool, color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(color.r * 0.16, color.g * 0.16, color.b * 0.22, 0.96) if active \
-		else Color(0.09, 0.10, 0.14, 0.96)
-	sb.border_color = color if active else Color(0.24, 0.28, 0.36)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
+	var sb := UiStyle.card_style(color if active else Color(0.24, 0.28, 0.38), 2, 1.0 if active else 0.7, 14)
 	sb.content_margin_left = 18
 	sb.content_margin_right = 18
 	sb.content_margin_top = 12

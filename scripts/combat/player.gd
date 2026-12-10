@@ -13,6 +13,7 @@ var _invuln: float = 0.0
 var _recoil: float = 0.0
 ## 呼吸光晕的相位，驱动玩家常驻光环的缩放。
 var _pulse: float = 0.0
+var _last_tier: int = 1
 var _aim_angle: float = -PI * 0.5
 ## 上一次开火的时刻（战斗秒），用于算连发间隔给战果提示（A4）。
 var _last_fire_time: float = -1.0
@@ -40,6 +41,8 @@ func reset() -> void:
 	_fire_timer = 0.0
 	_invuln = 0.0
 	_recoil = 0.0
+	_pulse = 0.0
+	_last_tier = 1
 	_aim_angle = -PI * 0.5
 	_last_fire_time = -1.0
 	fire_count = 0
@@ -102,6 +105,12 @@ func _process(delta: float) -> void:
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
 	_pulse = fmod(_pulse + delta * 2.2, TAU)
 
+	var tier := _turret_tier()
+	if tier > _last_tier:
+		_last_tier = tier
+		CombatFx.burst(get_tree(), position, _accent_color(), &"elite")
+		GameEvents.notice.emit("炮台觉醒 · 形态升级" if tier == 2 else "炮台突破 · 终极形态")
+
 	var target := _nearest_enemy()
 	if target != null:
 		_aim_angle = (target.position - position).angle()
@@ -148,7 +157,7 @@ func _fire_at(target: Enemy) -> void:
 		var crit := randf() < RunState.total_crit_chance()
 		var dmg := GameConfig.BASE_WEAPON_DAMAGE * RunState.total_damage_mult()
 		if crit:
-			dmg *= RunState.crit_mult * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus()
+			dmg *= RunState.total_crit_mult() * (1.0 + RunState.equip_crit_damage) + RunState.total_crit_damage_bonus()
 		var bullet := PROJECTILE_SCENE.instantiate() as Projectile
 		bullet.position = position + Vector2(0, -GameConfig.PLAYER_RADIUS * 0.8)
 		bullet.setup(dir, speed, dmg, crit, RunState.total_pierce(), RunState.total_chain(),
@@ -166,33 +175,97 @@ func _fire_at(target: Enemy) -> void:
 	GameEvents.weapon_fired.emit(count, interval)
 
 
+func _turret_tier() -> int:
+	var eq := 0
+	for slot in RunState.equip_slots:
+		if slot != null:
+			eq += 1
+	if RunState.level >= 8 or eq >= 4 or RunState.total_projectile_count() >= 4:
+		return 3
+	if RunState.level >= 4 or eq >= 2 or RunState.total_projectile_count() >= 2:
+		return 2
+	return 1
+
+
 func _draw() -> void:
 	var r := GameConfig.PLAYER_RADIUS
+	var tier := _turret_tier()
 	# 脚下椭圆阴影：把玩家「按」在地面上，避免像浮空的圆
 	draw_set_transform(Vector2(0, r * 0.86), 0.0, Vector2(1.0, 0.34))
-	draw_circle(Vector2.ZERO, r * 0.92, Color(0.0, 0.0, 0.0, 0.42))
+	draw_circle(Vector2.ZERO, r * (1.05 + float(tier - 1) * 0.12), Color(0.0, 0.0, 0.0, 0.48))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# 常驻呼吸光晕：玩家是全场唯一固定不动的视觉中心
+	# 常驻呼吸光晕：随炮台进阶提升能量场层次
 	var pulse := 1.0 + sin(_pulse) * 0.06
-	draw_circle(Vector2.ZERO, (r + 14.0) * pulse, Color(0.35, 0.75, 1.0, 0.09))
-	draw_circle(Vector2.ZERO, (r + 7.0) * pulse, Color(0.45, 0.82, 1.0, 0.16))
+	var accent := _accent_color()
+	draw_circle(Vector2.ZERO, (r + 16.0 + float(tier - 1) * 6.0) * pulse, Color(accent.r, accent.g, accent.b, 0.11))
+	draw_circle(Vector2.ZERO, (r + 8.0) * pulse, Color(accent.r, accent.g, accent.b, 0.22))
+	draw_arc(Vector2.ZERO, (r + 6.0) * pulse, 0.0, TAU, 32, Color(accent.r, accent.g, accent.b, 0.45), 2.0)
 
-	# 深蓝描边 + 双层高光底座
-	draw_circle(Vector2.ZERO, r + 3.5, Color(0.03, 0.07, 0.16, 0.95))
-	draw_circle(Vector2.ZERO, r, Color(0.22, 0.45, 0.86))
-	draw_circle(Vector2.ZERO, r * 0.78, Color(0.38, 0.64, 1.0))
-	draw_circle(Vector2(0, -r * 0.22), r * 0.42, Color(0.62, 0.84, 1.0, 0.75))
+	var circle_tex := ArtAssets.vfx_magic_circle()
+	if tier >= 2 and circle_tex != null:
+		var csz := r * (3.9 if tier == 2 else 4.3) * pulse
+		draw_set_transform(Vector2.ZERO, _pulse * 0.4, Vector2.ONE)
+		draw_texture_rect(circle_tex, Rect2(-csz * 0.5, -csz * 0.5, csz, csz), false,
+			Color(accent.r, accent.g, accent.b, 0.48))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if tier >= 3:
+		if circle_tex != null:
+			var osz := r * 5.1
+			draw_set_transform(Vector2.ZERO, -_pulse * 0.25, Vector2.ONE)
+			draw_texture_rect(circle_tex, Rect2(-osz * 0.5, -osz * 0.5, osz, osz), false,
+				Color(1.0, 0.86, 0.45, 0.32))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for i in 3:
+			var orb_a := _pulse * 1.4 + TAU * float(i) / 3.0
+			var orb_p := Vector2.RIGHT.rotated(orb_a) * (r + 22.0)
+			draw_circle(orb_p, 7.0, Color(accent.r, accent.g, accent.b, 0.35))
+			draw_circle(orb_p, 3.8, Color(1.0, 0.96, 0.82, 0.95))
 
-	# 炮管：梯形，朝向最近敌人
 	var dir := Vector2.RIGHT.rotated(_aim_angle)
-	var perp := dir.orthogonal()
-	var muzzle := dir * (r + 8.0 - _recoil * 4.0)
-	draw_colored_polygon(PackedVector2Array([
-		perp * 8.0, muzzle + perp * 4.5, muzzle - perp * 4.5, -perp * 8.0,
-	]), Color(0.90, 0.95, 1.0))
-	draw_circle(muzzle, 4.5, Color(1.0, 0.95, 0.62))
+	var recoil_offset := -dir * (_recoil * 5.0)
+	var turret_tex := ArtAssets.player_turret_for(RunState.character_id, tier)
+	if turret_tex != null:
+		var sprite_size := r * (3.15 if tier == 1 else (3.45 if tier == 2 else 3.72))
+		var tint := Color.WHITE.lerp(Color(1.0, 0.45, 0.45), 0.45 if _invuln > 0.0 else 0.0)
+		draw_set_transform(recoil_offset, _aim_angle + PI * 0.5, Vector2.ONE)
+		draw_texture_rect(
+			turret_tex,
+			Rect2(-sprite_size * 0.5, -sprite_size * 0.5, sprite_size, sprite_size),
+			false,
+			tint
+		)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if _recoil > 0.45:
+			var muzzle := dir * (r * (1.48 + float(tier - 1) * 0.14) - _recoil * 4.0)
+			draw_circle(muzzle, (9.0 + float(tier - 1) * 3.0) * _recoil, Color(accent.r, accent.g, accent.b, 0.58))
+			draw_circle(muzzle, (4.5 + float(tier - 1) * 1.5) * _recoil, Color(1.0, 0.98, 0.85, 0.96))
+	else:
+		# 深蓝描边 + 双层高光底座
+		draw_circle(Vector2.ZERO, r + 3.5, Color(0.03, 0.07, 0.16, 0.95))
+		draw_circle(Vector2.ZERO, r, Color(0.22, 0.45, 0.86))
+		draw_circle(Vector2.ZERO, r * 0.78, Color(0.38, 0.64, 1.0))
+		draw_circle(Vector2(0, -r * 0.22), r * 0.42, Color(0.62, 0.84, 1.0, 0.75))
+
+		# 炮管：梯形，朝向最近敌人
+		var perp := dir.orthogonal()
+		var muzzle := dir * (r + 8.0 - _recoil * 4.0)
+		draw_colored_polygon(PackedVector2Array([
+			perp * 8.0, muzzle + perp * 4.5, muzzle - perp * 4.5, -perp * 8.0,
+		]), Color(0.90, 0.95, 1.0))
+		draw_circle(muzzle, 4.5, Color(1.0, 0.95, 0.62))
 
 	# 受击闪烁
 	if _invuln > 0.0:
-		draw_circle(Vector2.ZERO, r + 4.0, Color(1, 0.35, 0.35, 0.35))
+		draw_circle(Vector2.ZERO, r + 6.0, Color(1, 0.35, 0.35, 0.32))
+
+
+func _accent_color() -> Color:
+	match RunState.character_id:
+		&"blade":
+			return Color(0.96, 0.44, 0.38)
+		&"arcanist":
+			return Color(0.62, 0.50, 1.0)
+		&"guardian":
+			return Color(0.36, 0.82, 0.62)
+	return Color(0.38, 0.74, 1.0)

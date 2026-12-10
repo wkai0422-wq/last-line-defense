@@ -23,10 +23,18 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var t := clampf(_age / LIFE, 0.0, 1.0)
+	var fade := 1.0 - t * t
 	var r := radius * (0.35 + 0.65 * t)
+	var tex := ArtAssets.vfx_explosion()
+	if tex != null:
+		var sz := r * 2.1
+		draw_set_transform(Vector2.ZERO, t * 0.8, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false,
+			Color(color.r, color.g, color.b, fade * 0.88))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var fill := color
-	fill.a = (1.0 - t) * 0.5
+	fill.a = fade * 0.34
 	draw_circle(Vector2.ZERO, r, fill)
 	var edge := color
-	edge.a = (1.0 - t) * 0.9
-	draw_circle(Vector2.ZERO, r, edge, false, 3.0)
+	edge.a = fade * 0.88
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, edge, 3.0)

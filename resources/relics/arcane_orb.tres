@@ -10,6 +10,6 @@ description = "蕴含法术的宝珠，强化技能威力。"
 rarity = 2
 price = 40
 kind = 1
-tags = PackedStringArray("arcane")
+tags = PackedStringArray("spell")
 bonus_damage_mult = 0.1
 bonus_projectile_count = 1
